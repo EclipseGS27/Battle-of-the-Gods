@@ -409,7 +409,7 @@ Every attack has one number from 0 to 1. That number drives everything about the
 
 ### Animation
 
-Hand-made in code and Blender, no motion presets. Two things meet here.
+Recorded human motion worn over hand-made poses, cut to the game's own timing. Who each god was studied from, and how weapons and arms are kept out of bodies, is in `ANIMATION.md`. Two things meet here.
 
 **From Cthulhu Wars:** a wind-up that looks unlike the blow, a held pose after it, planted feet, hair and cloth that trail.
 

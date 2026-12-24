@@ -19,6 +19,8 @@
 | Churches, towers, houses, bridges, clouds, marble, ice and the creature under it | Made for this game, built in code: `client/gothic.ts`, `client/plaza.ts`, `client/ice.ts`. The two stages answer the most loved kinds of place in the Souls games (a city of gods at sunset, a moonlit frozen city); no name, model, picture or layout is taken from them |
 | Stage pictures in the menu (`env/stage-*.webp`) | Photographs of the game itself |
 | Animation | Written by hand in `client/poses.ts` and `client/pantheon.ts` |
+| Recorded motion in `motion.bin` | Meshy, made or taken from its library with the owner's own account (paid plan): 105 library clips, listed by number in `tools/motion/library.json`, and 42 made from a written description. Its `prime` motion model was not used. Who each god was studied from: `docs/ANIMATION.md` |
+| `fits.bin` | Worked out by `tools/fit.mjs` |
 | Mountain, sea monster, doors, scales, legionaries, wolf, lioness, coffin, sun and the other things the six gods call up | Built in code in `client/forms.ts` and `client/miracles.ts`. No files, nothing taken from elsewhere |
 
 Layout ideas for the menu, the choice of god and the fight display were studied in the [OpenGame UI database](https://opengame.io/gui): Rival Frequency, Five Bells Circuit, Arena Wall Pressure and The Last Iron Round. Nothing was copied from their pictures.

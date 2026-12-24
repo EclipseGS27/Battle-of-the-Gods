@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "test": "vitest run test/sim",
+    "test": "vitest run test/",
     "balance": "vitest run tools/balance --reporter=verbose",
     "beginner": "vitest run tools/beginner --reporter=verbose",
     "typecheck": "tsc",

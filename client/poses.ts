@@ -1,13 +1,13 @@
 // Every pose of every god, made by hand. Angles in degrees, lengths in heights of the god. Left out means at rest. posing.ts explains the words.
 import { GODS, RULES as R, type GodId, type MoveId } from '../src/sim/data';
 import type { Act, Fighter } from '../src/sim/sim';
-import { blend, legs, past, play, type Key, type P, type Show, type Style } from './posing'; import { PANTHEON } from './pantheon';
+import { fit, marks } from './fits'; import { still, worn } from './moves'; import { blend, legs, play, type Key, type P, type Show, type Style } from './posing'; import { PANTHEON } from './pantheon';
 export { HANDS, type P, type Show } from './posing';
 const { sin, cos, max, min, PI } = Math;
 
 // ---------------------------------------------------------------- Cthulhu: the weight of water. Everything starts in the hips and arrives like a wall.
 const cth: Style = {
-  guard: { lean: 20, twist: -22, head: [-14, 20, 4], la: [62, 16, 4], ra: [30, 34, 0], lf: 52, rf: 78, claw: 14, lft: [.16, 0, .06], rft: [-.14, 0, .07], mv: [0, 0, -.09], w: [4, 0] },
+  guard: { lean: 12, twist: 14, head: [-8, -12, 4], la: [28, 26, 6], ra: [10, 30, 0], lf: 48, rf: 52, claw: 18, lft: [.1, 0, .05], rft: [-.1, 0, .05], mv: [0, 0, -.055], w: [6, 8] },
   run: (p) => ({ ...legs(p, { thigh: 34, knee: 46, lean: 20, arm: 24, bob: .03 }), w: [-14, 22], claw: 14 }),
   air: { plant: 0, lean: 8, ll: [48, 66, 8], rl: [16, 50, 10], la: [40, 52, 0], ra: [30, 60, 0], lf: 40, rf: 46, w: [46, -18], head: [6, 0, 0], claw: 10 },
   dash: { plant: 0, lean: 34, waist: [22, 0, 0], head: [-40, 0, 0], ll: [58, 70, 0], rl: [-26, 30, 0], la: [-36, 24, 0], ra: [-44, 26, 0], lf: 16, rf: 14, w: [-26, 40], sq: 1.06 },
@@ -131,30 +131,31 @@ const STYLE: Record<GodId, Style> = { Cthulhu: cth, Nyarlathotep: nya, Hastur: h
 
 const struck: P[] = [{ lean: -24, twist: 30, side: 10, head: [-34, 40, 24], la: [30, 40, 0], ra: [10, 60, 0], lf: 30, rf: 40, mv: [-.08, 0, -.05], rft: [-.2, 0, .04] }, { lean: -20, twist: -34, side: -12, head: [-26, -46, -26], la: [10, 60, 0], ra: [34, 40, 0], lf: 40, rf: 30, mv: [-.08, 0, -.05], lft: [-.2, 0, .04] }, { lean: 40, head: [50, 0, 10], la: [50, 30, 0], ra: [54, 26, 0], lf: 30, rf: 30, mv: [-.1, 0, -.1], lft: [.08, 0, .04], rft: [-.16, 0, .04], sq: .94 }];
 /** The pose of this moment. run: how far through the stride. speed: over the ground. seed: which way it flinches. */
-export function pose(f: Fighter, t: number, run: number, speed: number, seed: number, /** How hard it was hit: 0 to 1. */ hard = .4): P { const p = stand(f, t, run, speed, seed, hard); if (f.god !== 'Janus' || !f.face) return p; const h = p.head ?? [0, 0, 0]; return { ...p, head: [-h[0] * .5, h[1] * .4 + 176, -h[2]] }; } // Janus shows his other face
-function stand(f: Fighter, t: number, run: number, speed: number, seed: number, hard: number): P {
+export function pose(f: Fighter, t: number, run: number, speed: number, seed: number): P { const p = posed(f, t, run, speed, seed); p.fit = fit(f.god, marks(f, t, run, speed, seed, still(f.god)), f.act === 'hurt' ? `hurt${seed}` : f.act, t); return p; }
+function posed(f: Fighter, t: number, run: number, speed: number, seed: number): P { const m = worn(f, t, run, speed, seed), q = stand(f, t, run, speed, seed), p: P = m ? { ...q, motion: m } : { ...q }; if (f.god !== 'Janus' || !f.face) return p; const h = p.head ?? [0, 0, 0]; if (m) p.motion = { ...m, head: 176 }; return { ...p, head: [-h[0] * .5, h[1] * .4 + 176, -h[2]] }; } // Janus shows his other face
+function stand(f: Fighter, t: number, run: number, speed: number, seed: number): P {
   const s = STYLE[f.god], a: Act = f.act, w = f.god === 'Cthulhu' ? 1 : .6;
   switch (a) {
     case 'idle': { const k = min(1, speed / 3); return k < .02 ? s.guard : blend(s.guard, s.run(run), k); }
-    case 'air': return { ...s.air, lean: (s.air.lean ?? 0) - f.vy * 1.6, w: [38 + 50 * sin(t * .3), 0] };
+    case 'air': return { ...s.air, lean: (s.air.lean ?? 0) - f.vy * 1.6, w: [30 + 34 * sin(t * .28), -10] };
     case 'dash': if (f.god === 'Cthulhu' && f.y <= 0) return { ...s.dash, up: -min(1.15, t * .28) }; return t < GODS[f.god].dash.frames - 7 ? s.dash : blend(s.dash, s.guard, min(1, (t - GODS[f.god].dash.frames + 7) / 7)); case 'aegis': return play([[0, s.guard], [3, s.aegis, 'pop'], [16, s.aegis], [34, s.guard]], t);
     // every blow taken on the block drives the feet back and the arms in
-    case 'guard': { const k = f.stun ? 1 : 0, b = blend(s.block, { ...s.block, lean: (s.block.lean ?? 0) - 16, mv: [-.12, 0, (s.block.mv?.[2] ?? 0) - .03], sq: .9, head: [(s.block.head?.[0] ?? 0) + 14, s.block.head?.[1] ?? 0, 0] }, k), q = blend(t < 5 ? blend(s.aegis, b, t / 5) : b, { ...s.run(run), la: b.la, ra: b.ra, lf: b.lf, rf: b.rf, lean: b.lean, twist: b.twist, wp: b.wp, wd: b.wd, lg: b.lg, rw: b.rw, ew: b.ew, w: b.w }, min(.7, speed / 5)); return q; }
+    case 'guard': { const k = f.stun ? 1 : 0, b = blend(s.block, { ...s.block, lean: (s.block.lean ?? 0) - 16, mv: [-.12, 0, (s.block.mv?.[2] ?? 0) - .03], sq: .9, head: [(s.block.head?.[0] ?? 0) + 14, s.block.head?.[1] ?? 0, 0] }, k), q = blend(t < 5 ? blend(s.aegis, b, t / 5) : b, { ...s.run(run), la: b.la, ra: b.ra, lf: b.lf, rf: b.rf, lean: b.lean, twist: b.twist }, min(.7, speed / 5)); return q; }
     // off the ground, in somebody else's hands
     case 'held': { const j = sin(t * .9), k = sin(t * .7 + 1); return { plant: 0, lean: -10 + 8 * j, twist: 14 * k, waist: [0, 0, 8 * j], head: [-30 + 10 * k, 24 * j, 16 * k], la: [80 + 26 * j, 40, 0], ra: [84 - 26 * j, 40, 0], lf: 70 + 20 * k, rf: 70 - 20 * k, claw: -20, ll: [30 + 28 * k, 60 + 20 * j, 8], rl: [30 - 28 * k, 60 - 20 * j, 8], w: [40 + 30 * j, -20], sq: 1.03 }; }
     case 'charge': { const k = min(1, t / 30), j = k * 2.4; return blend(blend(s.guard, s.charge, min(1, t / 9)), { ...s.charge, side: (s.charge.side ?? 0) + sin(t * 2.1) * j, twist: (s.charge.twist ?? 0) + sin(t * 1.7) * j }, k); }
-    case 'hurt': { const k = past(s.guard, struck[seed % 3], hard * .55 - .15); return play([[0, k], [5, k], [12, blend(k, s.guard, .25)], [28, blend(k, s.guard, .8)]], t); }
+    case 'hurt': return play([[0, struck[seed % 3], 'pop'], [8, struck[seed % 3]], [26, blend(struck[seed % 3], s.guard, .7)]], t);
     case 'stagger': return { lean: 24 + 8 * sin(t * .11), side: 14 * sin(t * .13), twist: 12 * sin(t * .09), head: [30, 20 * sin(t * .16), 26 * sin(t * .12)], la: [6, 14, 0], ra: [4, 16, 0], lf: 10, rf: 12, mv: [-.05, .05 * sin(t * .13), -.13], lft: [.06, 0, .1], rft: [-.12, 0, .1] };
-    case 'fly': { const up = f.vy > 0 ? 1 : 0, p = -74 + max(-40, min(50, -f.vy * 4)); return { plant: 0, pitch: p, spin: 20 * (seed % 3 - 1), roll: seed % 2 ? 16 : -16, lean: -26 + 10 * sin(t * .4), head: [-30, 20, 20], la: [70 + 20 * up, 50, 0], ra: [90, 40, 0], lf: 30, rf: 20, ll: [30 + 12 * sin(t * .3), 40, 6], rl: [50, 30, 8], w: [40, 30] }; }
-    case 'down': { const hop = t < 13 ? .16 * sin(min(1, t / 13) * PI) : 0, q = play([[0, { plant: 0, pitch: -88, up: -.4 * w - .02, lean: 10, la: [20, 70, 0], ra: [30, 74, 0], ll: [20, 20, 8], rl: [30, 40, 8], sq: .94 }], [10, { plant: 0, pitch: -88, up: -.42 * w - .02, la: [10, 70, 0], ra: [10, 74, 0], ll: [10, 10, 8], rl: [24, 40, 8] }], [24, { ...s.guard, lean: 40, mv: [0, 0, -.2] }]], t); return { ...q, up: (q.up ?? 0) + hop, sq: (q.sq ?? 1) * (t < 4 ? .8 : 1) }; } // slams, and comes off the ground once
+    case 'fly': { const p = -74 + max(-40, min(50, -f.vy * 4)); return { plant: 0, pitch: p, spin: 20 * (seed % 3 - 1), roll: seed % 2 ? 16 : -16, lean: -26 + 10 * sin(t * .4), head: [-30, 20, 20], la: [80, 50, 0], ra: [90, 40, 0], lf: 30, rf: 20, ll: [30 + 12 * sin(t * .3), 40, 6], rl: [50, 30, 8], w: [40, 30] }; }
+    case 'down': return play([[0, { plant: 0, pitch: -88, up: -.4 * w - .02, lean: 10, la: [20, 70, 0], ra: [30, 74, 0], ll: [20, 20, 8], rl: [30, 40, 8], sq: .94 }], [10, { plant: 0, pitch: -88, up: -.42 * w - .02, la: [10, 70, 0], ra: [10, 74, 0], ll: [10, 10, 8], rl: [24, 40, 8] }], [24, { ...s.guard, lean: 40, mv: [0, 0, -.2] }]], t);
     case 'dead': return play([[0, { plant: 0, pitch: -50, lean: -40, head: [-40, 0, 20], la: [60, 90, 0], ra: [60, 90, 0], ll: [20, 30, 10], rl: [40, 60, 10], w: [60, 0] }], [24, { plant: 0, pitch: -84, lean: -20, head: [-40, 20, 20], la: [40, 80, 0], ra: [30, 90, 0], ll: [20, 30, 10], rl: [40, 60, 10], up: -.3 }], [40, { plant: 0, pitch: -88, lean: -4, head: [-10, 30, 20], la: [4, 78, 0], ra: [10, 84, 0], ll: [6, 10, 10], rl: [20, 36, 10], up: -.44, w: [10, -20] }]], t);
     case 'blink': return { plant: 0, sq: t < 12 ? 1.25 : 1, lean: 20, la: [40, 60, 0], ra: [40, 60, 0], ll: [40, 70, 0], rl: [20, 60, 0] };
     case 'dive': { const last = s.moves[GODS[f.god].air.at(-1)!]!; return t < 7 ? last[0] : t < 90 ? { ...last[1], pitch: f.god === 'Nyarlathotep' ? 0 : 40 } : { ...s.guard, lean: 50, mv: [0, 0, -.24], la: [50, 40, 0], ra: [50, 40, 0], sq: .88, lft: [.1, 0, .1], rft: [-.1, 0, .1] }; }
   }
   const own = s.custom?.[a as MoveId]; if (own) return play(own, t); const m = GODS[f.god].moves[a as MoveId], k = s.moves[a as MoveId]; if (!m || !k) return s.guard;
-  const H = m.hits?.length ? min(...m.hits.map((h) => h.at)) : m.cast?.[0]?.at ?? 10, air = a[0] === 'a' ? s.air : s.guard, more = a[0] === 'a' ? { ll: s.air.ll, rl: s.air.rl, plant: 0 } : {}, W = { ...more, ...k[0] }, S = { ...more, ...k[1] }, T = k[3] ? { ...more, ...k[3] } : past(W, S, .14);
+  const H = m.hits?.length ? min(...m.hits.map((h) => h.at)) : m.cast?.[0]?.at ?? 10, air = a[0] === 'a' ? s.air : s.guard, more = a[0] === 'a' ? { ll: s.air.ll, rl: s.air.rl, plant: 0 } : {}, W = { ...more, ...k[0] }, S = { ...more, ...k[1] };
   // the wind-up is held, the blow crosses in two or three frames, and the end of it is held again
-  const back = k[2] ? { ...more, ...k[2] } : air; return play([[0, blend(air, W, .35)], [max(1, H * .45), W, 'pop'], [max(2, H - 2.5), W], [H, S, 'snap'], [H + 5, T, 'pop'], [H + 10, blend(T, air, .06)], [m.total, back]], t);
+  const back = k[2] ? { ...more, ...k[2] } : air; return play([[0, blend(air, W, .35)], [max(1, H * .45), W, 'pop'], [max(2, H - 2.5), W], [H, S, 'snap'], [H + 7, blend(S, air, .06)], [m.total, back]], t);
 }
-export const show = (god: GodId, what: Show, t: number): P => blend(STYLE[god].guard, play(STYLE[god].custom![what]!, t), t > 104 && what === 'enter' ? max(0, 1 - (t - 104) / 14) : 1);
+export const show = (god: GodId, what: Show, t: number): P => ({ ...blend(STYLE[god].guard, play(STYLE[god].custom![what]!, t), t > 104 && what === 'enter' ? max(0, 1 - (t - 104) / 14) : 1), fit: fit(god, [[what, t, 1]]) });
 export const spins = (a: Act) => a === 'l5' || a === 'a3' || a === 'throw' || a === 'wrath' || a === 'heavy'; void R;
