@@ -12,7 +12,7 @@ interface Held { file: string; joint: string; turn?: [number, number, number]; a
 const shaft = (file: string, spin = 0, thick = .011, size = 1, lean = 14): Held => ({ file, joint: 'R_Hand', grip: true, spin, thick, size, lean });
 const HELD: Record<string, Held[]> = {
   Zeus: [shaft('Zeus-weapon')], Anubis: [shaft('Anubis-weapon', 90, .010, .82)], Poseidon: [shaft('Poseidon-weapon', 90)], Janus: [shaft('Janus-weapon', 90)],
-  Mars: [shaft('Mars-weapon'), { file: 'Mars-shield', joint: 'L_Forearm', turn: [0, 0, 28], at: [.6, -.05] }],
+  Mars: [shaft('Mars-weapon'), { file: 'Mars-shield', joint: 'L_Forearm', turn: [0, -60, 28], at: [.6, -.05] }],
   Sekhmet: [{ file: 'Sekhmet-claw', joint: 'R_Hand', turn: [0, 0, 152], at: [.2, 0], grip: true }, { file: 'Sekhmet-claw', joint: 'L_Hand', turn: [0, 0, -152], at: [.2, 0], grip: true }],
 };
 export interface Asset { name: string; scene: THREE.Group; held?: { spec: Held; mesh: THREE.Mesh }[]; clips: THREE.AnimationClip[]; rest: Map<string, THREE.Quaternion>; at: Map<string, THREE.Vector3> }
@@ -81,7 +81,7 @@ class Drag {
 
 const D = Math.PI / 180, q = new THREE.Quaternion(), e = new THREE.Euler(), down = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), e3 = new THREE.Vector3(), q2 = new THREE.Quaternion();
 /** How fast each part answers and how much it rings. */
-const SPRING: Record<string, [number, number]> = { move: [48, .85], feet: [70, 1], big: [60, .6], spin: [60, .9], Hip: [52, .75], Waist: [50, .7], Spine01: [47, .64], Spine02: [44, .6], NeckTwist01: [34, .5], Head: [30, .45], Upperarm: [46, .6], Forearm: [38, .5], Hand: [28, .42], Wing1: [21, .42], Wing2: [15, .36], Thigh: [48, .8], Calf: [44, .75], Foot: [36, .7], finger: [34, .55], held: [44, .62] };
+const SPRING: Record<string, [number, number]> = { move: [48, .85], feet: [70, 1], big: [60, .6], spin: [60, .9], Hip: [52, .75], Waist: [50, .7], Spine01: [47, .64], Spine02: [44, .6], NeckTwist01: [34, .5], Head: [30, .45], Upperarm: [46, .6], Forearm: [38, .5], Hand: [28, .42], Wing1: [21, .42], Wing2: [15, .36], Thigh: [48, .8], Calf: [44, .75], Foot: [36, .7], finger: [34, .55], held: [78, .78] };
 const DIGITS = ['Thumb', 'Index', 'Mid', 'Ring', 'Pinky'] as const;
 /** A hand's own directions, in the frame its bones were built in: along it, out of the palm, across it to the thumb. */
 interface Palm { d: THREE.Vector3; n: THREE.Vector3; a: THREE.Vector3; fan: number[]; dirs: THREE.Vector3[]; knuckle: THREE.Vector3; r: number }
@@ -136,7 +136,7 @@ export class Body {
       const g = p.w ?? [0, 0]; this.turn(`${s}_Wing1`, 'Wing1', g[1] * .4, -m * g[1], m * g[0], dt); this.turn(`${s}_Wing2`, 'Wing2', 0, -m * g[1] * .6, m * g[0] * .6, dt);
       const L = (s === 'L' ? p.ll : p.rl) ?? v0; this.turn(`${s}_Thigh`, 'Thigh', -L[0], 0, m * (L[2] ?? 0), dt); this.turn(`${s}_Calf`, 'Calf', L[1], 0, 0, dt); this.turn(`${s}_Foot`, 'Foot', (L[0] - L[1]) * .35, 0, 0, dt);
       const big = this.spring(`big${s}`, 'big', [(s === 'L' ? p.big?.[0] : p.big?.[1]) ?? 1], dt)[0], fore = this.bones.get(`${s}_Forearm`); if (fore) fore.scale.copy(ONE).multiplyScalar(Math.max(.5, big)); }
-    for (const h of this.arms) { const g = this.spring(`held${h.spec.file}${h.s}`, 'held', (h.s === 'L' ? p.lw : p.rw) ?? v0, dt), size = Math.max(.001, 1 - (g[3] ?? 0)) * (h.spec.size ?? 1); h.o.scale.setScalar(size); h.o.visible = size > .04; const P_ = h.p; if (!P_) continue; h.o.quaternion.copy(h.q).premultiply(q.setFromAxisAngle(P_.d, (g[1] ?? 0) * D)).premultiply(q2.setFromAxisAngle(P_.n, (h.s === 'L' ? 1 : -1) * (g[0] ?? 0) * D)); h.o.position.copy(h.at).addScaledVector(e3.set(0, 1, 0).applyQuaternion(h.o.quaternion), g[2] ?? 0); }
+    for (const h of this.arms) { const g = this.spring(`held${h.spec.file}${h.s}`, 'held', (h.s === 'L' ? p.lw : p.rw) ?? v0, dt), size = Math.max(.001, 1 - (g[3] ?? 0)) * (h.spec.size ?? 1); h.o.scale.setScalar(size); h.o.visible = size > .04; const P_ = h.p; if (!P_) { h.o.quaternion.copy(h.q).multiply(q.setFromEuler(e.set((g[0] ?? 0) * D, (g[1] ?? 0) * D, (g[2] ?? 0) * D))); continue; } h.o.quaternion.copy(h.q).premultiply(q.setFromAxisAngle(P_.d, (g[1] ?? 0) * D)).premultiply(q2.setFromAxisAngle(P_.n, (h.s === 'L' ? 1 : -1) * (g[0] ?? 0) * D)); h.o.position.copy(h.at).addScaledVector(e3.set(0, 1, 0).applyQuaternion(h.o.quaternion), g[2] ?? 0); }
     const mv = this.spring('move', 'move', p.mv ?? v0, dt), r = this.spring('roll', 'spin', [p.pitch ?? 0, p.spin ?? 0, p.roll ?? 0], dt), sq = this.spring('sq', 'big', [p.sq ?? 1], dt)[0], M = this.model, T = this.tall;
     // tipping turns the body about its middle, so a somersault stays in place
     M.quaternion.setFromEuler(e.set(r[0] * D, r[1] * D, r[2] * D, 'YXZ')); const c = new THREE.Vector3(0, .5 * T, 0), c2 = c.clone().applyQuaternion(M.quaternion); M.position.set(mv[1] * T, 0, mv[0] * T).add(c).sub(c2); M.position.y += (p.up ?? 0) * T; M.scale.set(T / Math.sqrt(sq), T * sq, T / Math.sqrt(sq));

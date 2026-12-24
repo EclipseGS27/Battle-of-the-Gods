@@ -1,29 +1,9 @@
-// Every pose of every god, made by hand. Angles in degrees, lengths in heights of the god. Left out means at rest.
-// lean forward, twist to its left, side to its right, head (nod, turn, tilt), waist (whole trunk: tip, turn, roll).
-// la, ra: upper arm (raise forward, out from the body, in across the chest). lf, rf: elbow. lh, rh: wrist. claw: fingers. big: forearm and hand swell in a smear.
-// ll, rl: thigh raised, knee bent, spread, for legs off the ground. lft, rft: a planted foot's step (forward, lift, out). plant: 1 keeps the feet where they are put.
-// mv: whole body forward, to its left, and hips up or down. up: off the ground. pitch, spin, roll: the whole body turning about its middle.
+// Every pose of every god, made by hand. Angles in degrees, lengths in heights of the god. Left out means at rest. posing.ts explains the words.
 import { GODS, RULES as R, type GodId, type MoveId } from '../src/sim/data';
 import type { Act, Fighter } from '../src/sim/sim';
-
-export interface P { lean?: number; twist?: number; side?: number; head?: number[]; waist?: number[]; la?: number[]; ra?: number[]; lf?: number; rf?: number; lh?: number; rh?: number; claw?: number; big?: number[]; ll?: number[]; rl?: number[]; lft?: number[]; rft?: number[]; plant?: number; mv?: number[]; up?: number; pitch?: number; spin?: number; roll?: number; w?: number[]; sq?: number; fury?: number; /** The hands, joint by joint: see HANDS. */ lq?: number[]; rq?: number[]; /** What is held, turned in the grip: swung in line with the fingers, tipped out of the palm, slid along its shaft (heights), gone (1). */ lw?: number[]; rw?: number[] }
-/** index, middle, ring, little finger closed; spread; thumb across; thumb bent; claw */
-export const HANDS = { rest: [.16, .27, .34, .42, .3, .3, .25, .1], grip: [.86, .9, .93, .98, .02, .95, .55, 0], fist: [1, 1, 1, 1, 0, 1, .95, 0], open: [0, 0, .02, .04, 1, .1, 0, 0], flat: [.04, .04, .05, .07, .05, .25, .15, 0], claw: [.5, .48, .5, .55, .9, .35, .45, .75], point: [.02, .92, .97, 1, 0, .9, .8, 0], hold: [.34, .36, .38, .42, .7, .55, .3, .4], bless: [.05, .08, .8, .9, .1, .7, .7, 0] } satisfies Record<string, number[]>;
-type Way = 's' | 'snap' | 'pop' | 'line';
-export type Key = [number, P, Way?];
-const WAYS: Record<Way, (u: number) => number> = { s: (u) => u * u * (3 - 2 * u), snap: (u) => u ** 3, pop: (u) => 1 - (1 - u) ** 3, line: (u) => u };
-const BASE: Partial<Record<keyof P, number>> = { sq: 1, plant: 1 };
+import { blend, legs, play, type P, type Style } from './posing'; import { PANTHEON } from './pantheon';
+export { HANDS, type P } from './posing';
 const { sin, cos, max, min, PI } = Math;
-export function blend(a: P, b: P, u: number): P {
-  const out: Record<string, unknown> = {}; for (const k of new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof P>) { const x = a[k], y = b[k], z = k === 'big' ? 1 : BASE[k] ?? 0;
-    if (Array.isArray(x) || Array.isArray(y)) { const n = max((x as number[])?.length ?? 0, (y as number[])?.length ?? 0); out[k] = Array.from({ length: n }, (_, i) => { const d = k === 'lq' || k === 'rq' ? HANDS.rest[i] : z, p = (x as number[])?.[i] ?? d, r = (y as number[])?.[i] ?? d; return p + (r - p) * u; }); } else { const p = (x as number) ?? z, r = (y as number) ?? z; out[k] = p + (r - p) * u; } } return out as P;
-}
-export function play(keys: Key[], t: number): P { let a = keys[0]; for (const b of keys.slice(1)) { if (t <= b[0]) return blend(a[1], b[1], WAYS[b[2] ?? 's'](t <= a[0] ? 0 : (t - a[0]) / (b[0] - a[0]))); a = b; } return a[1]; }
-/** Left for right. */
-export const mirror = (p: P): P => ({ ...p, twist: -(p.twist ?? 0), side: -(p.side ?? 0), head: p.head && [p.head[0], -(p.head[1] ?? 0), -(p.head[2] ?? 0)], waist: p.waist && [p.waist[0], -(p.waist[1] ?? 0), -(p.waist[2] ?? 0)], la: p.ra, ra: p.la, lf: p.rf, rf: p.lf, lh: p.rh, rh: p.lh, lq: p.rq, rq: p.lq, big: p.big && [p.big[1], p.big[0]], ll: p.rl, rl: p.ll, lft: p.rft, rft: p.lft, spin: -(p.spin ?? 0), roll: -(p.roll ?? 0), mv: p.mv && [p.mv[0], -(p.mv[1] ?? 0), p.mv[2] ?? 0] });
-
-interface Style { /** How it stands ready. */ guard: P; run: (p: number) => P; air: P; dash: P; aegis: P; charge: P; /** Wind-up, blow, and for some what follows. */ moves: Partial<Record<MoveId, [P, P, P?]>>; custom?: Partial<Record<MoveId, Key[]>> }
-const legs = (p: number, o: { thigh: number; knee: number; lean: number; arm: number; bob: number }): P => { const s = sin(p), l = (q: number) => [o.thigh * sin(q) + 8, 12 + o.knee * max(0, cos(q - .35)), 0]; return { plant: 0, lean: o.lean, twist: -9 * s, waist: [o.lean * .35, 7 * s, 3 * cos(p)], head: [-o.lean * .9, 3 * s, 0], ll: l(p), rl: l(p + PI), la: [-o.arm * s, 10, 0], ra: [o.arm * s, 10, 0], lf: 34 - 20 * s, rf: 34 + 20 * s, mv: [0, 0, -.03 + o.bob * Math.abs(cos(p))] }; };
 
 // ---------------------------------------------------------------- Cthulhu: the weight of water. Everything starts in the hips and arrives like a wall.
 const cth: Style = {
@@ -126,7 +106,7 @@ const ith: Style = {
     wrath: [[0, { plant: 0, lean: -30, la: [50, 110, 0], ra: [50, 110, 0], head: [-50, 0, 0], ll: [0, 20, 8], rl: [-14, 40, 8], up: .3, sq: 1.16, claw: -24, fury: 1 }], [30, { plant: 0, lean: 10, la: [150, 60, 0], ra: [150, 60, 0], head: [-40, 0, 0], ll: [0, 40, 6], rl: [-20, 60, 6], up: .6, claw: -24, fury: 1 }], [100, { plant: 0, lean: -14, la: [60, 110, 0], ra: [140, 70, 0], spin: 360, head: [-40, 0, 0], ll: [-10, 40, 6], rl: [-20, 60, 6], up: .7, claw: -24, fury: 1 }, 'line'], [178, { plant: 0, lean: 10, la: [140, 70, 0], ra: [60, 110, 0], spin: 720, head: [-40, 0, 0], ll: [-10, 40, 6], rl: [-20, 60, 6], up: .6, claw: -24, fury: 1 }, 'line'], [200, { spin: 720 }]],
   },
 };
-const STYLE: Record<GodId, Style> = { Cthulhu: cth, Nyarlathotep: nya, Hastur: has, Ithaqua: ith };
+const STYLE: Record<GodId, Style> = { Cthulhu: cth, Nyarlathotep: nya, Hastur: has, Ithaqua: ith, ...PANTHEON };
 
 const struck: P[] = [{ lean: -24, twist: 30, side: 10, head: [-34, 40, 24], la: [30, 40, 0], ra: [10, 60, 0], lf: 30, rf: 40, mv: [-.08, 0, -.05], rft: [-.2, 0, .04] }, { lean: -20, twist: -34, side: -12, head: [-26, -46, -26], la: [10, 60, 0], ra: [34, 40, 0], lf: 40, rf: 30, mv: [-.08, 0, -.05], lft: [-.2, 0, .04] }, { lean: 40, head: [50, 0, 10], la: [50, 30, 0], ra: [54, 26, 0], lf: 30, rf: 30, mv: [-.1, 0, -.1], lft: [.08, 0, .04], rft: [-.16, 0, .04], sq: .94 }];
 /** The pose of this moment. run: how far through the stride. speed: over the ground. seed: which way it flinches. */
