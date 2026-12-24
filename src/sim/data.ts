@@ -93,7 +93,7 @@ export const SHOTS: Record<ShotKind, Shot> = {
   linen: { life: 19, r: .75, speed: 25, tall: 2.6, once: true, hit: { r: 0, dmg: 38, stun: 46, kb: 20, w: .5, pull: true } },
   tomb: { arm: 24, life: 34, r: 1.9, tall: 4, hit: { r: 0, dmg: 58, stun: 42, kb: 8, lift: 10, w: .9, sure: true } },
   scales: { arm: 24, life: 150, r: 2.6, tall: 7, hard: true, pull: 8, pullR: 30, every: 26, hit: { r: 0, dmg: 15, stun: 34, kb: .5, w: .35, pull: true, sure: true }, end: { r: 3.4, dmg: 122, stun: 60, kb: 1, lift: 4, w: .9, sure: true } },
-  ammit: { arm: 34, life: 46, r: 3.6, tall: 7, hard: true, hit: { r: 0, dmg: 130, stun: 50, kb: 12, lift: 14, w: 1, sure: true } },
+  ammit: { arm: 34, life: 46, r: 3.6, tall: 7, hard: true, hit: { r: 0, dmg: 146, stun: 50, kb: 12, lift: 14, w: 1, sure: true } },
   // Sekhmet
   arrow: { life: 90, r: .5, speed: 21, home: .07, tall: 4, once: true, plague: 90, hit: { r: 0, dmg: 8, stun: 15, kb: 1.5, w: .25 } },
   spill: { arm: 10, life: 420, r: 2.1, tall: 1.2, trap: true, hit: { r: 0, dmg: 20, stun: 56, kb: 1, w: .4 } },
