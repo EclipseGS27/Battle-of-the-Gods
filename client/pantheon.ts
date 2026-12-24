@@ -166,7 +166,7 @@ const janus: Style = {
 };
 
 // ---------------------------------------------------------------- Anubis: an undertaker at work. Upright, unhurried, one hand behind his back, and then the chain is already round you.
-const ANU: P = hold([.14, -.13, -.08], [2, 56], { lean: 5, twist: -16, head: [8, 14, 0], lft: [.15, 0, .04], rft: [-.13, 0, .05], mv: [0, 0, -.065] }, -.24, .2, [.2, .1]);
+const ANU: P = hold([.13, -.2, -.08], [-10, 52], { lean: 5, twist: -16, head: [8, 14, 0], lft: [.15, 0, .04], rft: [-.13, 0, .05], mv: [0, 0, -.065] }, -.24, .2, [.2, .1]);
 const anubis: Style = {
   guard: ANU,
   run: (p) => hold([.02, -.16, -.1], [-30, 34], { ...legs(p, { thigh: 32, knee: 42, lean: 20, arm: 0, bob: .015 }) }, -.2, .14),
