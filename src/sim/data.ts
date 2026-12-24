@@ -59,8 +59,8 @@ export const SHOTS: Record<ShotKind, Shot> = {
   spikes: { arm: 2, life: 22, r: 2.4, tall: 2.2, hit: { r: 0, dmg: 66, stun: 34, kb: 5, lift: 9, w: .7 } },
   pillar: { arm: 34, life: 60, r: 1.7, tall: 5, hard: true, hit: { r: 0, dmg: 62, stun: 38, kb: 2, lift: 10, w: .8, sure: true } },
   tide: { arm: 40, life: 70, r: 6.5, tall: 4, hard: true, hit: { r: 0, dmg: 130, stun: 50, kb: 15, lift: 12, w: 1, sure: true } },
-  maw: { arm: 20, life: 190, r: 2.6, tall: 6, pull: 7.6, pullR: 30, hard: true, every: 24, hit: { r: 0, dmg: 24, stun: 26, kb: 2, w: .4, pull: true, sure: true }, end: { r: 5, dmg: 140, stun: 50, kb: 16, lift: 12, w: 1, sure: true } },
-  star: { arm: 42, life: 54, r: 2.1, tall: 6, hard: true, hit: { r: 0, dmg: 47, stun: 40, kb: 6, lift: 10, w: .9, sure: true } },
+  maw: { arm: 20, life: 190, r: 2.6, tall: 6, pull: 7.6, pullR: 30, hard: true, every: 24, hit: { r: 0, dmg: 27, stun: 26, kb: 2, w: .4, pull: true, sure: true }, end: { r: 5, dmg: 150, stun: 50, kb: 16, lift: 12, w: 1, sure: true } },
+  star: { arm: 42, life: 54, r: 2.1, tall: 6, hard: true, hit: { r: 0, dmg: 53, stun: 40, kb: 6, lift: 10, w: .9, sure: true } },
   funnel: { arm: 14, life: 220, r: 1.5, speed: 5.4, home: .035, tall: 6, hard: true, every: 22, hit: { r: 0, dmg: 26, stun: 28, kb: 1.5, lift: 5, w: .4, sure: true }, end: { r: 2.6, dmg: 60, stun: 44, kb: 11, lift: 10, w: .9, sure: true } },
   // Zeus
   bolt: { life: 34, r: .6, speed: 36, tall: 2.8, once: true, hit: { r: 0, dmg: 74, stun: 32, kb: 10, lift: 4, w: .7 } },
@@ -85,8 +85,8 @@ export const SHOTS: Record<ShotKind, Shot> = {
   // Anubis
   linen: { life: 19, r: .75, speed: 25, tall: 2.6, once: true, hit: { r: 0, dmg: 38, stun: 46, kb: 20, w: .5, pull: true } },
   tomb: { arm: 24, life: 34, r: 1.9, tall: 4, hit: { r: 0, dmg: 58, stun: 42, kb: 8, lift: 10, w: .9, sure: true } },
-  scales: { arm: 24, life: 150, r: 2.6, tall: 7, hard: true, pull: 8, pullR: 30, every: 26, hit: { r: 0, dmg: 15, stun: 34, kb: .5, w: .35, pull: true, sure: true }, end: { r: 3.4, dmg: 110, stun: 60, kb: 1, lift: 4, w: .9, sure: true } },
-  ammit: { arm: 34, life: 46, r: 3.6, tall: 7, hard: true, hit: { r: 0, dmg: 118, stun: 50, kb: 12, lift: 14, w: 1, sure: true } },
+  scales: { arm: 24, life: 150, r: 2.6, tall: 7, hard: true, pull: 8, pullR: 30, every: 26, hit: { r: 0, dmg: 15, stun: 34, kb: .5, w: .35, pull: true, sure: true }, end: { r: 3.4, dmg: 122, stun: 60, kb: 1, lift: 4, w: .9, sure: true } },
+  ammit: { arm: 34, life: 46, r: 3.6, tall: 7, hard: true, hit: { r: 0, dmg: 130, stun: 50, kb: 12, lift: 14, w: 1, sure: true } },
   // Sekhmet
   arrow: { life: 90, r: .5, speed: 21, home: .07, tall: 4, once: true, plague: 90, hit: { r: 0, dmg: 8, stun: 15, kb: 1.5, w: .25 } },
   spill: { arm: 10, life: 420, r: 2.1, tall: 1.2, trap: true, hit: { r: 0, dmg: 20, stun: 56, kb: 1, w: .4 } },
@@ -102,7 +102,7 @@ const along = (m: Move, ...fs: number[]): Move => ({ ...m, hits: fs.map((f) => (
 const drop = (r: number, dmg: number, hit: Partial<Hit> = {}, more: Partial<Move> = {}): Move => ({ total: 60, hits: [{ at: 8, len: 40, f: .3, up: .5, r, dmg, stun: 32, kb: 7, lift: 7, w: .6, ...hit }], ...more });
 
 export const GODS: Record<GodId, God> = {
-  Cthulhu: { name: 'Cthulhu', title: 'The Dreamer in the Deep', about: 'Slow, huge and hard to stop. Take the blows, keep coming, and wake up.', color: '#1fd68c', run: .88, weight: 1.25, ease: 1, tall: 2.45, likes: 1.7, might: 1,
+  Cthulhu: { name: 'Cthulhu', title: 'The Dreamer in the Deep', about: 'Slow, huge and hard to stop. Take the blows, keep coming, and wake up.', color: '#1fd68c', run: .88, weight: 1.25, ease: 1, tall: 2.45, likes: 1.7, might: 0.952,
     rule: { name: 'Dread', about: 'Every blow you take or land wakes you a little. Awake, you grow, and nothing light can stop you.', full: 100 },
     string: ['l1', 'l2', 'l3'], air: ['a1', 'a2'], jumps: 2, dash: { kind: 'sink', frames: 24, safe: 20, speed: 14, cost: 30 }, moves: {
     l1: blow(12, 32, 1.2, 1.25, 30, { stun: 27, w: .4 }), l2: blow(11, 32, 1.2, 1.3, 38, { stun: 30, w: .42 }), l3: blow(17, 48, 1.3, 1.8, 82, { kb: 14, lift: 8, w: .78, stun: 38, len: 4 }),
@@ -113,7 +113,7 @@ export const GODS: Record<GodId, God> = {
     m2: { name: "Grasp of R'lyeh", total: 40, cost: 40, when: [1.5, 9], cast: [{ at: 10, k: 'grasp', on: 'target' }] },
     m3: { name: 'Bad Dreams', total: 52, cost: 45, when: [0, 3.4], hits: [{ at: 22, len: 5, f: 0, up: 1, r: 4.2, dmg: 70, stun: 46, kb: 7, lift: 2, w: .75 }] },
     wrath: { name: "R'lyeh Rises", total: 236, safe: [0, 236], cast: [{ at: 4, k: 'pillar', on: 'all' }, { at: 46, k: 'pillar', on: 'all' }, { at: 88, k: 'pillar', on: 'all' }, { at: 130, k: 'pillar', on: 'all' }, { at: 160, k: 'tide', on: 'near' }] } } },
-  Nyarlathotep: { name: 'Nyarlathotep', title: 'The Crawling Chaos', about: 'Quick and dishonest. Never alone, never where you hit, and half his attacks are lies.', color: '#5a6bff', run: 1.08, weight: 1, ease: 2, tall: 2.2, likes: 1.5, might: 1,
+  Nyarlathotep: { name: 'Nyarlathotep', title: 'The Crawling Chaos', about: 'Quick and dishonest. Never alone, never where you hit, and half his attacks are lies.', color: '#5a6bff', run: 1.08, weight: 1, ease: 2, tall: 2.2, likes: 1.5, might: 0.813,
     rule: { name: 'Doubles', about: 'Each Miracle hides a double. Your next big blow calls it, and it strikes from the other side.', full: 3 },
     string: ['l1', 'l2', 'l3', 'l4', 'l5'], air: ['a1', 'a2', 'a3'], jumps: 2, dash: { kind: 'step', frames: 13, safe: 11, speed: 4.6, cost: 25 }, moves: {
     l1: blow(5, 19, .95, 1, 24), l2: blow(5, 19, .95, 1, 24), l3: blow(6, 21, .95, 1.05, 26, { stun: 28 }), l4: blow(9, 26, .9, 1.1, 30, { stun: 26 }, { behind: 4 }), l5: blow(9, 33, 1, 1.2, 60, { kb: 14, lift: 7.4, w: .6, stun: 38, len: 4 }, { calls: 'one' }),
@@ -124,7 +124,7 @@ export const GODS: Record<GodId, God> = {
     m2: { name: 'A Thousand Masks', total: 38, cost: 40, when: [2, 11], behind: 14, safe: [4, 18], hits: [{ at: 21, len: 4, f: .9, up: 1, r: 1.4, dmg: 75, stun: 38, kb: 9, lift: 6, w: .65 }] },
     m3: { name: 'Hole in the World', total: 40, cost: 50, when: [0, 8], cast: [{ at: 18, k: 'orb', f: 1.4 }] },
     wrath: { name: 'The Court of Azathoth', total: 224, safe: [0, 224], cast: [{ at: 6, k: 'maw', on: 'target' }] } } },
-  Hastur: { name: 'Hastur', title: 'He Who Is Not to Be Named', about: 'Keeps you at arm\'s length, and his arms are very long. Do not let him finish the word.', color: '#ffb21a', run: 1, weight: 1, ease: 1, tall: 2.3, likes: 3.3, might: 1,
+  Hastur: { name: 'Hastur', title: 'He Who Is Not to Be Named', about: 'Keeps you at arm\'s length, and his arms are very long. Do not let him finish the word.', color: '#ffb21a', run: 1, weight: 1, ease: 1, tall: 2.3, likes: 3.3, might: 0.949,
     rule: { name: 'The Name', about: 'Each blow writes a letter of your name over them. At the sixth it is spoken, and every Sign goes off.', full: 6 },
     string: ['l1', 'l2', 'l3'], air: ['a1', 'a2'], jumps: 2, hover: true, dash: { kind: 'glide', frames: 28, safe: 12, speed: 16.5, cost: 25 }, moves: {
     l1: along(blow(9, 28, 0, .8, 28, { kb: 2.4, w: .32 }, { rush: [2, 9, 6] }), 1, 2.3, 3.3), l2: along(blow(9, 29, 0, .8, 32, { kb: 2.4, stun: 29, w: .34 }, { rush: [2, 9, 6] }), 1, 2.3, 3.3), l3: blow(13, 42, 0, 2.9, 62, { kb: 15, lift: 6, w: .62, stun: 34, len: 4 }, { rush: [2, 13, 6] }),
@@ -135,7 +135,7 @@ export const GODS: Record<GodId, God> = {
     m2: { name: 'The Yellow Sign', total: 34, cost: 35, when: [1, 8], cast: [{ at: 14, k: 'sign', f: 2.4 }] },
     m3: { name: 'Mists of Hali', total: 36, cost: 45, when: [0, 3], cast: [{ at: 14, k: 'hali' }] },
     wrath: { name: 'Carcosa Comes', total: 240, safe: [0, 240], cast: [{ at: 4, k: 'star', on: 'all' }, { at: 30, k: 'star', on: 'near' }, { at: 44, k: 'star', on: 'all' }, { at: 66, k: 'star', on: 'near' }, { at: 84, k: 'star', on: 'all' }, { at: 104, k: 'star', on: 'near' }, { at: 124, k: 'star', on: 'all' }, { at: 146, k: 'star', on: 'near' }, { at: 164, k: 'star', on: 'all' }] } } },
-  Ithaqua: { name: 'Ithaqua', title: 'The Wind-Walker', about: 'Three jumps, free dashes in the air. Pick them up, and do not come down.', color: '#7fd8ff', run: 1.14, weight: 1, ease: 3, tall: 2.4, likes: 1.6, might: 1,
+  Ithaqua: { name: 'Ithaqua', title: 'The Wind-Walker', about: 'Three jumps, free dashes in the air. Pick them up, and do not come down.', color: '#7fd8ff', run: 1.14, weight: 1, ease: 3, tall: 2.4, likes: 1.6, might: 0.918,
     rule: { name: 'Never Land', about: 'Each blow struck in the air makes the next one harder. Touch the ground and the wind drops.', full: 5 },
     string: ['l1', 'l2', 'l3'], air: ['a1', 'a2', 'a3', 'a4'], jumps: 3, dash: { kind: 'gust', frames: 16, safe: 11, speed: 23, cost: 25, free: 2 }, moves: {
     l1: blow(6, 19, 1.15, 1.3, 42), l2: blow(6, 21, 1.15, 1.3, 36), l3: blow(8, 30, 1.1, 1.35, 46, { stun: 44, kb: 1.5, lift: 12, w: .5, len: 4 }, { rise: true }),
@@ -146,7 +146,7 @@ export const GODS: Record<GodId, God> = {
     m2: { name: 'Taken Up', total: 64, cost: 45, when: [2, 6], rush: [8, 22, 21], carry: true, hits: [{ at: 12, len: 11, f: .8, up: 1, r: 1.35, dmg: 24, stun: 70, kb: 0, lift: 0, w: .5 }] },
     m3: { name: 'Footfall', total: 56, cost: 40, when: [0, 8], leap: 13, safe: [6, 16], cast: [{ at: 40, k: 'spikes' }] },
     wrath: { name: 'The Long Cold', total: 200, safe: [0, 200], cast: [{ at: 6, k: 'funnel', f: 2 }, { at: 22, k: 'funnel', f: 2, turn: [-.5, .866] }, { at: 38, k: 'funnel', f: 2, turn: [-.5, -.866] }] } } },
-  Zeus: { name: 'Zeus', title: 'Father of the Sky', about: 'He does not chase you. The sky does. Charge them up, then set them off.', color: '#4f9dff', run: .93, weight: 1.1, ease: 1, tall: 2.42, likes: 1.8, might: 1.1,
+  Zeus: { name: 'Zeus', title: 'Father of the Sky', about: 'He does not chase you. The sky does. Charge them up, then set them off.', color: '#4f9dff', run: .93, weight: 1.1, ease: 1, tall: 2.42, likes: 1.8, might: 1.239,
     rule: { name: 'Static', about: 'Light hits charge them. A heavy sets it off, and it jumps.', full: 3 },
     string: ['l1', 'l2', 'l3', 'l4'], air: ['a1', 'a2', 'a3'], jumps: 2, dash: { kind: 'bolt', frames: 17, safe: 12, speed: 25, cost: 30 }, moves: {
     l1: blow(8, 26, 1.1, 1.1, 30), l2: blow(8, 26, 1.1, 1.15, 30), l3: blow(9, 29, 1.5, .95, 36, { w: .35, stun: 27 }), l4: blow(14, 43, 1.15, 1.35, 54, { kb: 15, lift: 6, w: .62, stun: 34, len: 4 }),
@@ -157,7 +157,7 @@ export const GODS: Record<GodId, God> = {
     m2: { name: 'Stormstep', total: 36, cost: 35, rush: [9, 15, 58], through: true, safe: [5, 12], hits: [{ at: 9, len: 7, f: -.4, up: 1, r: 1.5, dmg: 62, stun: 38, kb: 3, lift: 8, w: .65 }], when: [2, 6] },
     m3: { name: 'Thunderhead', total: 38, cost: 45, cast: [{ at: 16, k: 'cloud', on: 'target' }], when: [1, 10] },
     wrath: { name: "Typhon's Grave", total: 214, safe: [0, 214], cast: [{ at: 6, k: 'chains', on: 'all' }, { at: 58, k: 'etna', on: 'target' }] } } },
-  Poseidon: { name: 'Poseidon', title: 'Captain of the Drowned', about: 'Wherever he stands becomes the sea. Keep him off his water.', color: '#14bccb', run: .92, weight: 1.12, ease: 2, tall: 2.42, likes: 2.4, might: 1.106,
+  Poseidon: { name: 'Poseidon', title: 'Captain of the Drowned', about: 'Wherever he stands becomes the sea. Keep him off his water.', color: '#14bccb', run: .92, weight: 1.12, ease: 2, tall: 2.42, likes: 2.4, might: 1.176,
     rule: { name: 'Tide', about: 'His blows leave water. On it he is faster, longer and stronger.', full: 7 },
     string: ['l1', 'l2', 'l3', 'l4'], air: ['a1', 'a2', 'a3'], jumps: 2, dash: { kind: 'surf', frames: 25, safe: 11, speed: 17.5, cost: 25 }, moves: {
     l1: along(blow(8, 26, 0, .75, 28, { kb: 4 }), 1, 1.9, 2.7), l2: blow(8, 27, 1.2, 1.35, 30), l3: blow(9, 29, 1.1, 1.2, 36, { w: .36, stun: 28 }), l4: blow(14, 43, 1.25, 1.4, 52, { kb: 16, lift: 7, w: .6, stun: 34, len: 4 }),
@@ -168,7 +168,7 @@ export const GODS: Record<GodId, God> = {
     m2: { name: 'Earthshaker', total: 42, cost: 30, cast: [{ at: 15, k: 'fissure', f: 1.2 }], when: [1.5, 9] },
     m3: { name: 'Hippocampus', total: 56, cost: 45, rush: [11, 40, 17], through: true, safe: [8, 14], hits: [{ at: 11, len: 30, f: .5, up: 1, r: 1.6, dmg: 78, stun: 42, kb: 11, lift: 10, w: .75 }], when: [2, 9] },
     wrath: { name: 'Drown the Plain', total: 236, safe: [0, 236], cast: [{ at: 2, k: 'sea' }, { at: 40, k: 'ketos', on: 'all' }, { at: 142, k: 'ketos', on: 'all' }] } } },
-  Mars: { name: 'Mars', title: 'Father of Rome', about: 'You are not fighting a man. You are fighting Rome. Slow, and never alone.', color: '#ff3b45', run: .86, weight: 1.22, ease: 1, tall: 2.38, likes: 1.8, might: 0.94,
+  Mars: { name: 'Mars', title: 'Father of Rome', about: 'You are not fighting a man. You are fighting Rome. Slow, and never alone.', color: '#ff3b45', run: .86, weight: 1.22, ease: 1, tall: 2.38, likes: 1.8, might: 1.035,
     rule: { name: 'Legion', about: 'Hits raise the dead of Rome. They strike with him and shield him.', full: 12 },
     string: ['l1', 'l2', 'l3', 'l4'], air: ['a1', 'a2', 'a3'], jumps: 2, dash: { kind: 'shield', frames: 22, safe: 5, speed: 16, cost: 25 }, moves: {
     l1: blow(9, 27, 1, 1.15, 31, { kb: 4.4, w: .34 }), l2: along(blow(8, 27, 0, .75, 30), 1, 1.9, 2.8), l3: blow(10, 30, 1, 1.2, 36, { w: .4, stun: 29 }), l4: along(blow(15, 45, 0, .9, 56, { kb: 17, lift: 5, w: .66, stun: 35, len: 4 }), 1.1, 2.2, 3.1),
@@ -179,7 +179,7 @@ export const GODS: Record<GodId, God> = {
     m2: { name: 'Testudo', total: 62, cost: 30, guard: [4, 44], walk: 4.4, hits: [{ at: 46, len: 5, f: 1.1, up: 1, r: 1.5, dmg: 72, stun: 40, kb: 15, lift: 5, w: .8, breaks: true }], when: [1, 4] },
     m3: { name: 'She-Wolf', total: 40, cost: 40, cast: [{ at: 16, k: 'wolf', f: 1.2 }], when: [2.5, 12] },
     wrath: { name: 'Mars Vigila', total: 236, safe: [0, 236], cast: [{ at: 4, k: 'hasta', on: 'all' }, { at: 14, k: 'hasta', on: 'near' }, { at: 26, k: 'hasta', on: 'near' }, { at: 38, k: 'hasta', on: 'all' }, { at: 50, k: 'hasta', on: 'near' }, { at: 62, k: 'hasta', on: 'near' }, { at: 74, k: 'hasta', on: 'all' }, { at: 128, k: 'march', back: true }] } } },
-  Janus: { name: 'Janus', title: 'Keeper of Every Door', about: 'Two faces, two tempers. Every door is his, and he knows where you will come out.', color: '#a855ff', run: 1.02, weight: .96, ease: 3, tall: 2.32, likes: 1.8, might: 0.885,
+  Janus: { name: 'Janus', title: 'Keeper of Every Door', about: 'Two faces, two tempers. Every door is his, and he knows where you will come out.', color: '#a855ff', run: 1.02, weight: .96, ease: 3, tall: 2.32, likes: 1.8, might: 0.979,
     rule: { name: 'Two Faces', about: 'Every Miracle turns his head. The young face is quick, the old one final.', full: 1 },
     string: ['l1', 'l2', 'l3', 'l4'], air: ['a1', 'a2', 'a3'], jumps: 2, dash: { kind: 'door', frames: 15, safe: 11, speed: 5.4, cost: 30 }, moves: {
     l1: blow(7, 23, 1.1, 1.1, 28), l2: blow(7, 24, 1.1, 1.2, 29), l3: blow(8, 27, 1.05, 1.15, 34, { w: .35, stun: 27 }), l4: blow(13, 40, .9, 1.65, 50, { kb: 15, lift: 6, w: .58, stun: 34, len: 4 }),
@@ -190,7 +190,7 @@ export const GODS: Record<GodId, God> = {
     m2: { name: 'Turn the Key', total: 34, cost: 30, safe: [2, 16], back: 12, hits: [{ at: 8, len: 4, f: 0, up: 1, r: 2.3, dmg: 58, stun: 36, kb: 9, lift: 7, w: .65 }], when: [0, 2.6] },
     m3: { name: 'Threshold', total: 40, cost: 35, guard: [3, 24], hits: [{ at: 14, len: 5, f: 1.5, up: 1, r: 1.5, dmg: 74, stun: 40, kb: 14, lift: 4, w: .8 }], when: [0, 3.2] },
     wrath: { name: 'Gates of War', total: 236, safe: [0, 236], cast: [{ at: 2, k: 'temple' }, { at: 40, k: 'echo', on: 'all' }, { at: 56, k: 'echo', on: 'near' }, { at: 70, k: 'echo', on: 'all' }, { at: 84, k: 'echo', on: 'near' }, { at: 97, k: 'echo', on: 'all' }, { at: 109, k: 'echo', on: 'near' }, { at: 120, k: 'echo', on: 'all' }, { at: 130, k: 'echo', on: 'near' }, { at: 139, k: 'echo', on: 'all' }, { at: 147, k: 'echo', on: 'near' }, { at: 154, k: 'echo', on: 'all' }, { at: 160, k: 'echo', on: 'near' }] } } },
-  Anubis: { name: 'Anubis', title: 'Weigher of Hearts', about: 'He does not hate you. He is weighing you. The more you have hurt, the more it will hurt.', color: '#e9bd4a', run: .96, weight: 1.05, ease: 2, tall: 2.46, likes: 2, might: 0.95,
+  Anubis: { name: 'Anubis', title: 'Weigher of Hearts', about: 'He does not hate you. He is weighing you. The more you have hurt, the more it will hurt.', color: '#e9bd4a', run: .96, weight: 1.05, ease: 2, tall: 2.46, likes: 2, might: 0.858,
     rule: { name: 'Weight of the Heart', about: 'The more damage you have dealt, the harder he hits you.', full: 100 },
     string: ['l1', 'l2', 'l3', 'l4'], air: ['a1', 'a2', 'a3'], jumps: 2, dash: { kind: 'shade', frames: 27, safe: 23, speed: 11.5, cost: 30 }, moves: {
     l1: blow(7, 25, 1.25, 1.1, 29), l2: blow(8, 26, 1.25, 1.1, 29), l3: blow(9, 29, 1.2, 1.2, 34, { w: .36, stun: 28 }), l4: blow(14, 42, 1.25, 1.35, 50, { kb: 14, lift: 7, w: .6, stun: 35, len: 4 }),
@@ -201,7 +201,7 @@ export const GODS: Record<GodId, God> = {
     m2: { name: 'Seal the Tomb', total: 60, cost: 45, rush: [6, 14, 14], hits: [{ at: 14, len: 4, f: 1.1, up: 1, r: 1.15, dmg: 36, stun: 58, kb: 0, w: .6, sure: true }], cast: [{ at: 20, k: 'tomb', on: 'target', landed: true }], when: [0, 2.6] },
     m3: { name: 'Walk Between', total: 46, cost: 40, behind: 22, safe: [5, 24], hits: [{ at: 27, len: 5, f: .9, up: 1.2, r: 1.45, dmg: 66, stun: 46, kb: 1, lift: 13, w: .7 }], when: [2, 12] },
     wrath: { name: 'The Weighing', total: 236, safe: [0, 236], cast: [{ at: 4, k: 'scales', on: 'target' }, { at: 164, k: 'ammit', on: 'target' }] } } },
-  Sekhmet: { name: 'Sekhmet', title: 'The Red Lady', about: 'Fast, close and always thirsty. She gets better the longer it goes on, until it eats her.', color: '#ff7a1f', run: 1.12, weight: .92, ease: 2, tall: 2.26, likes: 1.3, might: 0.791,
+  Sekhmet: { name: 'Sekhmet', title: 'The Red Lady', about: 'Fast, close and always thirsty. She gets better the longer it goes on, until it eats her.', color: '#ff7a1f', run: 1.12, weight: .92, ease: 2, tall: 2.26, likes: 1.3, might: 0.842,
     rule: { name: 'Bloodlust', about: 'Every hit makes her faster and stronger. Full, she burns until she drinks.', full: 100 },
     string: ['l1', 'l2', 'l3', 'l4'], air: ['a1', 'a2', 'a3'], jumps: 2, dash: { kind: 'pounce', frames: 17, safe: 10, speed: 21, cost: 20 }, moves: {
     l1: blow(6, 20, .9, 1, 28), l2: blow(6, 20, .9, 1.05, 28), l3: blow(7, 23, .9, 1.1, 34, { w: .35, stun: 27 }), l4: blow(11, 35, .8, 1.45, 50, { kb: 13, lift: 7, w: .58, stun: 34, len: 4 }),

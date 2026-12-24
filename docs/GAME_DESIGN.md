@@ -219,12 +219,12 @@ Models from Elder Front, already rigged. They let us test the fight before any n
 
 | God | Plays like | The rule nobody else has | Computers* | Beginners** |
 |---|---|---|---|---|
-| **Cthulhu**, green. Easy | A wall that walks at you | **Dread.** Blows taken and landed fill it. Full, he wakes for 7 s: larger, and Lights do not stop him | 48% | 65% |
-| **Nyarlathotep**, indigo and red. Middle | A liar who is never alone | **Doubles.** Each Miracle hides one, up to three. The next big blow calls it, and it strikes from another side | 52% | 53% |
-| **Hastur**, yellow. Easy | Keeps you at arm's length | **The Name.** Each blow writes a letter over you. At the sixth it is spoken: a heavy blow, and every Sign goes off. Letters fade if he leaves you alone | 49% | 67% |
-| **Ithaqua**, ice blue. Hard | Picks you up and does not come down | **Never Land.** Each blow in the air makes the next harder. At five, the slam brings ice up. Touching the ground loses it | 51% | 31% |
+| **Cthulhu**, green. Easy | A wall that walks at you | **Dread.** Blows taken and landed fill it. Full, he wakes for 7 s: larger, and Lights do not stop him | 51% | 66% |
+| **Nyarlathotep**, indigo and red. Middle | A liar who is never alone | **Doubles.** Each Miracle hides one, up to three. The next big blow calls it, and it strikes from another side | 48% | 46% |
+| **Hastur**, yellow. Easy | Keeps you at arm's length | **The Name.** Each blow writes a letter over you. At the sixth it is spoken: a heavy blow, and every Sign goes off. Letters fade if he leaves you alone | 51% | 65% |
+| **Ithaqua**, ice blue. Hard | Picks you up and does not come down | **Never Land.** Each blow in the air makes the next harder. At five, the slam brings ice up. Touching the ground loses it | 48% | 33% |
 
-*Hard computers, every pairing, 300 duels each. **Both sides pressing at random, 120 duels each. Neither says who is best in human hands.
+*Hard computers, every pairing of the ten gods, 60 duels each. **Both sides pressing at random, 180 duels a god. Neither says who is best in human hands.
 
 Each rule shows on the body as well as beside the health bar: he grows, masks circle him, letters hang over the victim, wind winds round him. Miracles and Wraths are as before.
 
@@ -232,7 +232,16 @@ Not ready yet: **Shub-Niggurath** (her model has no arms to fight with, so she n
 
 ### Launch roster: six *(built, except the True Forms)*
 
-Rules, Miracles, Wraths, models, animation and effects are in the game. Wins against all the others, counted the same way: **Zeus 50%, Poseidon 49%, Mars 48%, Janus 51%, Anubis 51%, Sekhmet 50%.** Each god's rule has its own meter under the health bar.
+Everything but the True Forms is in the game: models, blows, rules, dashes, Miracles, Wraths, entrances, win poses and lessons.
+
+| | Zeus | Poseidon | Mars | Janus | Anubis | Sekhmet |
+|---|---|---|---|---|---|---|
+| Light string | 4, the third a thrust | 4, the first a long jab | 4, two of them spear lines | 4 quick, ends in a spin | 4 with the scales as a flail | 4, the fastest |
+| First Light | 8 | 8 | 9 | 7 | 7 | 6 |
+| Heavy | 22, sets off the charges | 21, sweeps all round | 22, a long line, the legion strikes too | 21, slides in | 21, wide, holds them longest | 21, leaps in |
+| Dash | Lightning: passes through and leaves a charge | Surfs and lays water | Behind the shield: blocks from the front | In at one door, out behind you | Shadow: untouchable nearly all the way, but slow | A pounce: she can strike almost at once, and it is cheap |
+| Wins, computers* | 53% | 45% | 48% | 56% | 50% | 50% |
+| Wins, beginners** | 72% | 61% | 61% | 44% | 53% | 29% |
 
 Each god has one **rule** nobody else has. Learning a god means learning that rule.
 
@@ -326,6 +335,8 @@ Each god has one **rule** nobody else has. Learning a god means learning that ru
 | **Set** (Egyptian) | Sandstorms that hide him. Steals Miracles |
 
 ## 8. Arenas
+
+**Built so far:** The Fettered Hand, The Yellow Field, The Gilded Lie, The Sleepless Ice and The Drowned Temple. All are the same 15-unit circle, picked in the menu. The places below are still ideas.
 
 A god is 2 units tall in the engine and stands for 50 m. The fighting area is about 32 units across. Real sizes keep the scale honest:
 

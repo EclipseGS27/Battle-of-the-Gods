@@ -1,10 +1,34 @@
-// Where they fight: a drowned temple floor in a black sea, with one monument for each god, and the lanterns of the faithful all round the horizon.
+// What every stage has to do, the lanterns of the faithful that burn round all of them, and the first stage: a drowned temple floor in a black sea, with one monument for each god.
 import * as THREE from 'three';
 import { loader, blobs } from './gltf';
 import { noise } from './vfx';
 import { RULES } from '../src/sim/data';
-export class Arena {
-  group = new THREE.Group(); sun = new THREE.DirectionalLight('#dfe9ff', 3.1); private sky: THREE.ShaderMaterial; private sea: THREE.ShaderMaterial; private lamps: THREE.Points; private hemi = new THREE.HemisphereLight('#a9bede', '#3a3448', 2.3); private t = 0; private mood = new THREE.Color('#38507a'); private want = new THREE.Color('#38507a'); private dark = 0; private wantDark = 0; private crowd: THREE.Color[] = []; private flare = 0;
+export type Surface = 'stone' | 'water' | 'grass' | 'snow' | 'marble';
+export interface Arena {
+  group: THREE.Group; /** What a blow throws up from the ground. */ surface: Surface;
+  /** The horizon takes the colours of the gods in proportion to the Worship they hold. */
+  follow(colors: string[], worship: number[]): void;
+  /** The sky takes a god's colour while its Wrath lasts. */
+  omen(color: string | null): void; flash(k: number): void; tick(dt: number): void;
+  /** Something pressed on the ground here: water rings, grass bends. */
+  touch?(x: number, z: number, r: number, power: number): void;
+  /** Once before every picture. */
+  before?(gl: THREE.WebGLRenderer, dt: number): void; dispose?(): void;
+}
+/** The lanterns of the faithful, on the horizon of every stage. */
+export class Crowd {
+  points: THREE.Points; private crowd: THREE.Color[] = []; private t = 0;
+  constructor(rnd: () => number, near = 44, deep = 26, low = -.4, size = 1.5, N = 420) {
+    const p = new Float32Array(N * 3), col = new Float32Array(N * 3); for (let i = 0; i < N; i++) { const a = i / N * 6.283 + rnd() * .02, r = near + rnd() * deep; p.set([Math.cos(a) * r, low + rnd() * .9, Math.sin(a) * r], i * 3); col.set([1, .7, .4], i * 3); } const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(p, 3)); pg.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const dot = document.createElement('canvas'); dot.width = dot.height = 32; const x = dot.getContext('2d')!, gr = x.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, '#fff'); gr.addColorStop(.25, '#ffffffaa'); gr.addColorStop(1, '#fff0'); x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
+    this.points = new THREE.Points(pg, new THREE.PointsMaterial({ size, map: new THREE.CanvasTexture(dot), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  }
+  follow(colors: string[], worship: number[]) { const all = worship.reduce((a, b) => a + b + 8, 0); this.crowd = []; colors.forEach((c, i) => { for (let n = 0; n < Math.round((worship[i] + 8) / all * 20); n++) this.crowd.push(new THREE.Color(c)); }); }
+  tick(dt: number) { this.t += dt; const c = this.points.geometry.attributes.color as THREE.BufferAttribute, n = this.crowd.length; if (n) for (let i = 0; i < c.count; i += 1) { const q = this.crowd[(i * 7) % n], f = .55 + .45 * Math.sin(this.t * 3 + i * 2.4); c.setXYZ(i, c.getX(i) + (q.r * f - c.getX(i)) * .05, c.getY(i) + (q.g * f - c.getY(i)) * .05, c.getZ(i) + (q.b * f - c.getZ(i)) * .05); } c.needsUpdate = true; }
+}
+export class Temple implements Arena {
+  surface: Surface = 'stone'; private lamps: Crowd;
+  group = new THREE.Group(); sun = new THREE.DirectionalLight('#dfe9ff', 3.1); private sky: THREE.ShaderMaterial; private sea: THREE.ShaderMaterial; private hemi = new THREE.HemisphereLight('#a9bede', '#3a3448', 2.3); private t = 0; private mood = new THREE.Color('#38507a'); private want = new THREE.Color('#38507a'); private dark = 0; private wantDark = 0; private flare = 0;
   constructor() {
     const R = RULES.arena, tex = (n: string, x: number, srgb = true) => { const t = new THREE.TextureLoader().load(`./env/${n}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(x, x); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
     this.sky = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { t: { value: 0 }, mood: { value: this.mood }, dark: { value: 0 }, grain: { value: noise() }, flare: { value: 0 } }, vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = (projectionMatrix*modelViewMatrix*vec4(position, 1.)).xyww; }',
@@ -32,18 +56,14 @@ export class Arena {
     const stone = new THREE.MeshStandardMaterial({ map: tex('dark_rock_02', 1), roughness: .9, color: '#c5ccdb' }); let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < 20; i++) { if (i % 5 === 0) continue; const a = i / 20 * Math.PI * 2, h = 2.5 + rnd() * 6, c = new THREE.Mesh(new THREE.CylinderGeometry(.62, .78, h, 9, 5), stone), p = c.geometry.attributes.position; for (let j = 0; j < p.count; j++) { const n = .92 + .16 * Math.sin(p.getY(j) * 5 + j * 1.7); p.setX(j, p.getX(j) * n); p.setZ(j, p.getZ(j) * n); if (p.getY(j) > h * .45) p.setY(j, p.getY(j) - rnd() * 1.2); } c.geometry.computeVertexNormals(); c.position.set(Math.cos(a) * (R + 4.5 + rnd() * 2), h / 2 - 1.4, Math.sin(a) * (R + 4.5 + rnd() * 2)); c.rotation.set((rnd() - .5) * .35, rnd() * 6, (rnd() - .5) * .35); this.group.add(c); }
     void blobs.then(() => ['GC', 'CC', 'YS', 'BG'].forEach((f, i) => loader.load(`./models/${f}-signature.glb`, (m) => { const o = m.scene, box = new THREE.Box3().setFromObject(o), size = box.getSize(new THREE.Vector3()), k = 13 / Math.max(size.x, size.y, size.z), a = i / 4 * Math.PI * 2; o.scale.multiplyScalar(k); o.position.set(Math.cos(a) * (R + 11), -1.4 - box.min.y * k, Math.sin(a) * (R + 11)); o.rotation.y = -a - Math.PI / 2; o.traverse((x) => { const q = x as THREE.Mesh; if (q.isMesh) q.frustumCulled = true; }); this.group.add(o); })));
-    const N = 420, p = new Float32Array(N * 3), col = new Float32Array(N * 3); for (let i = 0; i < N; i++) { const a = i / N * 6.283 + rnd() * .02, r = 44 + rnd() * 26; p.set([Math.cos(a) * r, -.4 + rnd() * .9, Math.sin(a) * r], i * 3); col.set([1, .7, .4], i * 3); } const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(p, 3)); pg.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    const dot = document.createElement('canvas'); dot.width = dot.height = 32; const x = dot.getContext('2d')!, gr = x.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, '#fff'); gr.addColorStop(.25, '#ffffffaa'); gr.addColorStop(1, '#fff0'); x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
-    this.lamps = new THREE.Points(pg, new THREE.PointsMaterial({ size: 1.5, map: new THREE.CanvasTexture(dot), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); this.group.add(this.lamps);
+    this.lamps = new Crowd(rnd); this.group.add(this.lamps.points);
     const s = this.sun; s.position.set(10, 16, 7); s.castShadow = true; s.shadow.mapSize.set(2048, 2048); const c = s.shadow.camera; c.left = c.bottom = -17; c.right = c.top = 17; c.near = 1; c.far = 50; s.shadow.bias = -.0006; s.shadow.normalBias = .03; this.group.add(s, s.target, this.hemi);
   }
-  /** The horizon takes the colours of the gods in proportion to the Worship they hold. */
-  follow(colors: string[], worship: number[]) { const all = worship.reduce((a, b) => a + b + 8, 0); this.crowd = []; colors.forEach((c, i) => { for (let n = 0; n < Math.round((worship[i] + 8) / all * 20); n++) this.crowd.push(new THREE.Color(c)); }); }
-  /** The sky takes a god's colour while its Wrath lasts. */
+  follow(colors: string[], worship: number[]) { this.lamps.follow(colors, worship); }
   omen(color: string | null) { this.want.set(color ?? '#38507a'); if (color) this.want.multiplyScalar(.7); this.wantDark = color ? 1 : 0; }
   flash(k: number) { this.flare = Math.max(this.flare, k); }
   tick(dt: number) {
     this.t += dt; const k = 1 - Math.exp(-dt * (this.wantDark ? 9 : 2.2)); this.mood.lerp(this.want, k); this.dark += (this.wantDark * .8 - this.dark) * k; this.sky.uniforms.t.value = this.sea.uniforms.t.value = this.t; this.sky.uniforms.dark.value = this.dark; this.flare = Math.max(0, this.flare - dt * 3); this.sky.uniforms.flare.value = this.flare; this.sun.intensity = 4.2 - 1.6 * this.dark; this.hemi.intensity = 2.3 - 1.1 * this.dark;
-    const c = this.lamps.geometry.attributes.color as THREE.BufferAttribute, n = this.crowd.length; if (n) for (let i = 0; i < c.count; i += 1) { const q = this.crowd[(i * 7) % n], f = .55 + .45 * Math.sin(this.t * 3 + i * 2.4); c.setXYZ(i, c.getX(i) + (q.r * f - c.getX(i)) * .05, c.getY(i) + (q.g * f - c.getY(i)) * .05, c.getZ(i) + (q.b * f - c.getZ(i)) * .05); } c.needsUpdate = true;
+    this.lamps.tick(dt);
   }
 }

@@ -70,11 +70,11 @@ function inkMaterial(sway: boolean, skin: Skin, bones = true, thin = false) {
 }
 /** A sprung copy of a skeleton's matrices. */
 class Drag {
-  texture: THREE.DataTexture; private x: Float32Array; private v: Float32Array; private fresh = true;
+  texture: THREE.DataTexture; private x: Float32Array; private v: Float32Array; private fresh = 1;
   constructor(private bones: THREE.Skeleton) { if (!bones.boneTexture) bones.computeBoneTexture(); const n = bones.boneTexture!.image.width as number; this.x = new Float32Array(n * n * 4); this.v = new Float32Array(n * n * 4); this.texture = new THREE.DataTexture(this.x as Float32Array<ArrayBuffer>, n, n, THREE.RGBAFormat, THREE.FloatType); this.texture.needsUpdate = true; }
-  reset() { this.fresh = true; }
+  reset() { this.fresh = 3; /* what it follows is a frame old */ }
   tick(dt: number, w: number, z: number) {
-    const goal = this.bones.boneMatrices as Float32Array, x = this.x, v = this.v, n = this.bones.bones.length * 16; if (this.fresh) { x.set(goal); v.fill(0); this.fresh = goal[15] === 0; this.texture.needsUpdate = true; return; }
+    const goal = this.bones.boneMatrices as Float32Array, x = this.x, v = this.v, n = this.bones.bones.length * 16; if (this.fresh) { x.set(goal); v.fill(0); if (goal[15]) this.fresh--; this.texture.needsUpdate = true; return; }
     for (let left = Math.min(dt, .05); left > 0; left -= .009) { const h = Math.min(.009, left); for (let i = 0; i < n; i++) { v[i] += h * (w * w * (goal[i] - x[i]) - 2 * z * w * v[i]); x[i] += h * v[i]; } } this.texture.needsUpdate = true;
   }
 }
@@ -88,7 +88,7 @@ interface Palm { d: THREE.Vector3; n: THREE.Vector3; a: THREE.Vector3; fan: numb
 const LEGS = ['L', 'R'] as const;
 export class Body {
   private grip = new Set<string>(); private palms = new Map<string, Palm>(); private arms: { o: THREE.Object3D; spec: Held; at: THREE.Vector3; q: THREE.Quaternion; p?: Palm; s: string }[] = []; root = new THREE.Group(); private model: THREE.Object3D; private mixer: THREE.AnimationMixer; private idle?: THREE.AnimationAction; private bones = new Map<string, THREE.Object3D>(); private drags: Drag[] = [];
-  private base = new Map<THREE.Object3D, THREE.Quaternion>(); private hip?: THREE.Object3D; private hipAt = new THREE.Vector3(); private state = new Map<string, { x: number[]; v: number[] }>(); private owed = 0; private wheel = 0; readonly legs: boolean;
+  private base = new Map<THREE.Object3D, THREE.Quaternion>(); private hip?: THREE.Object3D; private hipAt = new THREE.Vector3(); private state = new Map<string, { x: number[]; v: number[] }>(); private owed = 0; private high = 0; private wheel = 0; readonly legs: boolean;
   skin: Skin;
   constructor(private a: Asset, readonly tall: number, color: string) {
     this.model = clone(a.scene); this.model.scale.setScalar(tall); this.root.add(this.model); const c = new THREE.Color(color);
@@ -142,7 +142,7 @@ export class Body {
     M.quaternion.setFromEuler(e.set(r[0] * D, r[1] * D, r[2] * D, 'YXZ')); const c = new THREE.Vector3(0, .5 * T, 0), c2 = c.clone().applyQuaternion(M.quaternion); M.position.set(mv[1] * T, 0, mv[0] * T).add(c).sub(c2); M.position.y += (p.up ?? 0) * T; M.scale.set(T / Math.sqrt(sq), T * sq, T / Math.sqrt(sq));
     const drop = mv[2]; if (this.hip?.parent) { const up = this.a.rest.get('Hip'); if (up) this.hip.position.add(c.set(0, drop, 0).applyQuaternion(down.copy(up).invert())); }
     this.root.updateMatrixWorld(true); if (this.legs && (p.plant ?? 1) > .01) this.plant(p, dt, p.plant ?? 1);
-    for (const d of this.drags) d.tick(dt, 21, .34);
+    const high = p.up ?? 0; if (Math.abs(high - this.high) > .7) for (const d of this.drags) d.reset(); this.high = high; /* put somewhere else, not moved there: cloth must not stretch across the gap */ for (const d of this.drags) d.tick(dt, 21, .34);
   }
   /** Feet stay where they were put while the hips move: two bones bent to reach a spot on the ground. */
   private plant(p: P, dt: number, k: number) {
