@@ -7,6 +7,6 @@ const rows = {}, table = JSON.parse(readFileSync(J, 'utf8')), old = existsSync(B
 const save = () => { const t = {}, v = []; for (const g in rows) { t[g] = {}; for (const k in rows[g]) { t[g][k] = [v.length, rows[g][k].v.length, rows[g][k].step]; v.push(...rows[g][k].v); } } writeFileSync(B, Buffer.from(Int8Array.from(v.flat()).buffer)); writeFileSync(J, JSON.stringify(t) + '\n'); return v.length; };
 const b = await chromium.launch(), t0 = Date.now(), run = (jobs, more) => Promise.all([0, 1, 2, 3].map(async () => { for (let j; (j = jobs.shift());) { const p = await b.newPage(); p.on('pageerror', (e) => { console.log('PAGE', j, e.message); process.exit(1); }); await p.goto(`http://localhost:${port}/fit.html?god=${j[0]}&part=${j[1]}/${j[2]}${more}`); await p.waitForFunction(() => document.title === 'done', null, { timeout: 900000 }); const r = await p.evaluate(() => ({ out: window.out, notes: window.notes })); Object.assign(rows[j[0]] ??= {}, r.out); console.log(j[0], ((Date.now() - t0) / 1000).toFixed(0) + 's', r.notes.join(', ')); await p.close(); } }));
 // standing still and being in the air first: everything else begins from them
-if (!more.includes('acts=')) { await run(gods.map((g) => [g, 0, 1]), more + '&acts=idle,air'); save(); }
+if (!more.includes('acts=') && !more.includes('mend')) { await run(gods.map((g) => [g, 0, 1]), more + '&acts=idle,air'); save(); }
 await run(gods.flatMap((g) => Array.from({ length: 8 }, (_, i) => [g, i, 8])), more); await b.close();
 console.log(save(), 'moments');

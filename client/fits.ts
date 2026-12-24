@@ -5,7 +5,7 @@ import table from './fits.json'; import type { GodId } from '../src/sim/data'; i
 export const WIDE = 14, RANGE = [.3, .3, .3, 1.8, .3, .3, .3, 1.8, 1.8, 1.8, 1.8, 1.8, 1.8, 1.8];
 const T = table as unknown as Record<string, Record<string, [number, number, number]>>; let bin: Int8Array | undefined;
 export const fits = fetch('./fits.bin').then(async (r) => { if (r.ok) bin = new Int8Array(await r.arrayBuffer()); }).catch(() => {});
-export interface Fit { key: string; v: number[] }
+export interface Fit { key: string; v: number[]; /** Where the row takes it for granted that he comes from: standing still, or being in the air. */ home?: number[] }
 /** Which row of the table, at which moment, and how much of it. */
 export type Mark = [key: string, t: number, weight: number, loop?: boolean];
 /** The length of the slow sway of standing still, in frames. */
@@ -17,4 +17,4 @@ export const marks = (f: Fighter, t: number, run: number, speed: number, seed: n
 export const LOOP = 48;
 export function fit(god: GodId, list: Mark[]): Fit | undefined {
   const g = T[god]; if (!bin || !g) return undefined; const v = new Array<number>(WIDE).fill(0); let key = ''; for (const [k, t, w, loop] of list) { const r = g[k]; key = key || k; if (!r) continue; const [start, n, step] = r, x = t / step, i = loop ? Math.floor(x) % n : Math.min(n - 1, Math.floor(x)), j = loop ? (i + 1) % n : Math.min(n - 1, i + 1), u = i === j ? 0 : x - Math.floor(x); for (let q = 0; q < WIDE; q++) v[q] += w * ((bin[(start + i) * WIDE + q] * (1 - u) + bin[(start + j) * WIDE + q] * u) / 127 * RANGE[q]); }
-  return { key, v }; }
+  const h = /^(idle|run|guardrun|air)$/.test(key) ? undefined : g[/^a\d$/.test(key) ? 'air' : 'idle']; return { key, v, home: h && RANGE.map((r, q) => bin![h[0] * WIDE + q] / 127 * r) }; }

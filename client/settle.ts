@@ -2,7 +2,7 @@
 // the arm then reaches after it, so a hand never leaves what it holds. Runs on every redraw, on whatever pose the moment brings.
 import * as THREE from 'three';
 import { PART, type Skin } from './hull'; import { RANGE, WIDE, type Fit } from './fits';
-const { max } = Math; const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
+const NOLOCAL = location.search.includes('nolocal'); const { max } = Math; const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
 const n = V(), r = V(), c = V(), a = V(), b = V(), d = V(), e = V(), x = V(), pq = Q(), dq = Q(), UP = new THREE.Vector3(0, 1, 0);
 export interface Item { o: THREE.Object3D; side: 'L' | 'R'; pts: THREE.Vector3[]; /** Half its size, about its middle. */ half: THREE.Vector3; mid: THREE.Vector3; shield: boolean; /** Worn round the wrist as well: the forearm is inside it. */ cuff: boolean; /** The spot on it that the hand closes round, and where in the world that is. */ at: THREE.Vector3; pos: THREE.Vector3; q: THREE.Quaternion; size: number; reach: number }
 /** A shield as something to be kept off: a slab. */
@@ -34,17 +34,19 @@ export class Settle {
   private root = Q();
   forget() { this.key = '-'; this.v.fill(0); this.rest.fill(0); }
   /** What the table says has to give, and what is left of the last thing it said when it goes over to another. */
-  private v = new Array<number>(WIDE).fill(0); private rest = new Array<number>(WIDE).fill(0); private key = '';
-  lead(f: Fit | undefined, dt: number) { const z = Math.exp(-dt * 16); if ((f?.key ?? '') !== this.key) { this.key = f?.key ?? ''; for (let i = 0; i < WIDE; i++) this.rest[i] = this.v[i] - (f?.v[i] ?? 0); } for (let i = 0; i < WIDE; i++) { this.rest[i] *= z; this.v[i] = (f?.v[i] ?? 0) + this.rest[i]; } }
+  private v = new Array<number>(WIDE).fill(0); rest = new Array<number>(WIDE).fill(0); private key = '';
+  lead(f: Fit | undefined, dt: number) { const z = Math.exp(-dt * 16); if ((f?.key ?? '') !== this.key) { this.key = f?.key ?? ''; for (let i = 0; i < WIDE; i++) this.rest[i] = this.v[i] - ((f?.home ?? f?.v)?.[i] ?? 0); } for (let i = 0; i < WIDE; i++) { this.rest[i] *= z; this.v[i] = (f?.v[i] ?? 0) + this.rest[i]; } }
   private swivel(s: 'L' | 'R', by: number, aside?: THREE.Vector3) { const ua = this.bones.get(`${s}_Upperarm`), fa = this.bones.get(`${s}_Forearm`), ha = this.bones.get(`${s}_Hand`); if (!ua || !fa || !ha) return; if (Math.abs(by) < .004 && !aside) return; const A = ua.getWorldPosition(V()), E = fa.getWorldPosition(V()), W = ha.getWorldPosition(V()); if (aside) W.add(aside); E.sub(A).applyQuaternion(Q().setFromAxisAngle(W.clone().sub(A).normalize(), by)).add(A); this.reach(s, W, E); }
   private veer(i: Item) { const o = i.side === 'R' ? 8 : 11, v = this.v, l = Math.hypot(v[o], v[o + 1], v[o + 2]); if (l < .004) return false; i.q.premultiply(dq.setFromAxisAngle(e.set(v[o] / l, v[o + 1] / l, v[o + 2] / l).applyQuaternion(this.root), l)); return true; }
   // --- worked out beforehand, by fit.ts: every arm and weapon tried this way and that until nothing touches
-  search: { near: { v: number[]; far: number }[]; tries: number; from: number[][]; found: number[]; cost: number; at0: number } | null = null;
+  search: { near: { v: number[]; far: number }[]; tries: number; from: number[][]; found: number[]; cost: number; at0: number; /** Counts what really crosses, slowly. */ truth?: () => number } | null = null;
   private kept: [THREE.Object3D, THREE.Vector3, THREE.Quaternion][] = []; private list: Item[] = [];
   private keep() { this.kept.length = 0; for (const s of ['L', 'R']) for (const b of ['Upperarm', 'Forearm', 'Hand']) { const o = this.bones.get(`${s}_${b}`); if (o) this.kept.push([o, o.position.clone(), o.quaternion.clone()]); } for (const i of this.items) this.kept.push([i.o, i.o.position.clone(), i.o.quaternion.clone()]); }
+  /** Arms and weapons back as the pose had them. */
+  undo() { for (const [o, p, q] of this.kept) { o.position.copy(p); o.quaternion.copy(q); } for (const s of ['L', 'R']) this.bones.get(`${s}_Upperarm`)?.updateMatrixWorld(true); }
   /** Arms and weapons as the pose has them, and then as v says. */
   private put(v: number[], T: number, seat: (i: Item, back: boolean) => void, second: () => boolean) {
-    const S = this.skin; for (const [o, p, q] of this.kept) { o.position.copy(p); o.quaternion.copy(q); } for (const s of ['L', 'R']) this.bones.get(`${s}_Upperarm`)?.updateMatrixWorld(true); this.v = v; this.both = false; this.slab.on = false; for (const [s, o] of [['L', 0], ['R', 4]] as const) if (this.own[s].length) this.swivel(s, v[o + 3], V().set(v[o], v[o + 1], v[o + 2]).multiplyScalar(T).applyQuaternion(this.root));
+    const S = this.skin; this.undo(); this.v = v; this.both = false; this.slab.on = false; for (const [s, o] of [['L', 0], ['R', 4]] as const) if (this.own[s].length) this.swivel(s, v[o + 3], V().set(v[o], v[o + 1], v[o + 2]).multiplyScalar(T).applyQuaternion(this.root));
     for (const i of this.list) { seat(i, false); if (i.size < .05) continue; if (this.veer(i)) seat(i, true); if (i.shield) this.slab.set(i); } if (this.list.length && second()) { this.both = true; this.swivel('L', v[3]); } S.move(T, 'L'); S.move(T, 'R'); }
   /** How much of anything is in anything, all of it added up. */
   private touch(T: number, ground: number | null, thin = 1) { const S = this.skin; let c = 0; const room = .004 * T; this.fine = this.search && thin === 1 ? .015 * T : 0; const add = (k: number) => { const x = k / T * 100; c += x + x * x; };
@@ -53,10 +55,10 @@ export class Settle {
     return c * thin; }
   private seek(T: number, ground: number | null, seat: (i: Item, back: boolean) => void, second: () => boolean) {
     const Z = this.search!, list = this.list, parts: number[] = [], U = [.09, .09, .09, .6, .09, .09, .09, .6, .4, .4, .4, .4, .4, .4];
-    const cost = (v: number[]) => { this.put(v, T, seat, second); let c = parts[0] = this.touch(T, ground); for (let i = 0; i < WIDE; i++) { c += .35 * (v[i] / U[i]) ** 2; for (const q of Z.near) c += 1.6 / q.far * ((v[i] - q.v[i]) / (U[i] * .35)) ** 2; } return c; };
+    const cost = (v: number[], limit = Infinity) => { this.put(v, T, seat, second); let c = this.touch(T, ground) * (Z.truth ? .25 : 1); parts[0] = c; for (let i = 0; i < WIDE; i++) { c += .35 * (v[i] / U[i]) ** 2; for (const q of Z.near) c += 1.6 / q.far * ((v[i] - q.v[i]) / (U[i] * .35)) ** 2; } if (Z.truth && c < limit) { const n = Z.truth(); parts[0] = n; c += n * .6; } return c; };
     const zero = new Array<number>(WIDE).fill(0); let best = zero, bc = cost(zero); Z.at0 = parts[0]; let bt = parts[0]; for (const v of Z.from) { const c = cost(v); if (c < bc) { bc = c; best = v; bt = parts[0]; } }
     let seed = 1; const rnd = () => { seed = Math.imul(seed ^ seed >>> 15, 0x2c1b3c6d) + 0x6d2b79f5 | 0; const x = Math.imul(seed ^ seed >>> 12, 0x297a2d39); return ((x ^ x >>> 15) >>> 0) / 4294967296; }, gauss = () => rnd() + rnd() + rnd() + rnd() - 2, items = list.some((i) => i.size > .05), groups = [[0, 1, 2, 3], [4, 5, 6, 7], ...(items ? [[8, 9, 10], [4, 5, 6, 7, 8, 9, 10]] : []), ...(list.some((i) => i.side === 'L') ? [[11, 12, 13], [0, 1, 2, 3, 11, 12, 13]] : [])];
-    const climb = (start: number[], c0: number, tries: number, wide: number) => { let v = start, c = c0, t = Infinity; const step = groups.map(() => wide); for (let k = 0; k < tries; k++) { const g = k % groups.length, w = v.slice(); for (const i of groups[g]) w[i] = Math.max(-RANGE[i], Math.min(RANGE[i], w[i] + gauss() * step[g] * RANGE[i])); const x = cost(w); if (x < c) { c = x; v = w; t = parts[0]; step[g] = Math.min(.8, step[g] * 1.7); } else step[g] = Math.max(.012, step[g] * .88); } return [v, c, t] as const; };
+    const climb = (start: number[], c0: number, tries: number, wide: number) => { let v = start, c = c0, t = Infinity; const step = groups.map(() => wide); for (let k = 0; k < tries; k++) { const g = k % groups.length, w = v.slice(); for (const i of groups[g]) w[i] = Math.max(-RANGE[i], Math.min(RANGE[i], w[i] + gauss() * step[g] * RANGE[i])); const x = cost(w, c); if (x < c) { c = x; v = w; t = parts[0]; step[g] = Math.min(.8, step[g] * 1.7); } else step[g] = Math.max(.012, step[g] * .88); } return [v, c, t] as const; };
     if (bc > .15) { const try_ = (s: number[], c0: number, n: number, wide: number) => { const [v, c, t] = climb(s, c0, n, wide); if (c < bc) { bc = c; best = v; bt = t; } }; try_(best, bc, Z.tries, .25); if (bt > 2) for (let r = 0; r < 3 && bt > 2; r++) { const s = zero.map((_, i) => gauss() * RANGE[i] * .45); try_(s, cost(s), Z.tries, .5); try_(best, bc, Z.tries / 2, .1); } }
     this.put(best, T, seat, second); this.v = best.slice(); Z.found = best.slice(); Z.cost = bt;
   }
@@ -78,7 +80,7 @@ export class Settle {
   /** ground: the height of the floor, or null in the air. hand: how a thing sits in a hand, both ways. */
   tick(T: number, ground: number | null, facing: THREE.Quaternion, seat: (i: Item, back: boolean) => void, second: () => boolean) {
     const S = this.skin; this.list = [...this.items].sort((p, q) => +q.shield - +p.shield); this.root.copy(facing); S.move(T); this.keep(); if (this.search) { this.seek(T, ground, seat, second); return; }
-    const v = this.v.slice(); this.put(v, T, seat, second); const c = this.touch(T, ground, 2); this.was = c; if (c < 12) return; const both = this.both; this.arms(T, both); // the table did not see this coming
+    const v = this.v.slice(); this.put(v, T, seat, second); const c = this.touch(T, ground, 2); this.was = c; if (c < 12 || NOLOCAL) return; const both = this.both; this.arms(T, both); // the table did not see this coming
     for (let k = 0; k < 2; k++) { let any = false; for (const i of this.list) { if (i.size < .05) continue; const p0 = i.pos.clone(), q0 = i.q.clone(); this.push(i, T, ground); if (i.shield) this.slab.set(i); if (p0.distanceTo(i.pos) > .0015 * T || q0.angleTo(i.q) > .005) { seat(i, true); any = true; S.move(T, i.side); } } if (any && both && second()) S.move(T, 'L'); if (!any) break; }
     this.arms(T, true); if (this.touch(T, ground, 2) > c * .6) this.put(v, T, seat, second); this.v = v;
   }
