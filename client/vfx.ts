@@ -320,10 +320,21 @@ export class Vfx {
     const u = { k: { value: 0 }, seed: { value: rnd(9) }, color: { value: hdr(color, 1.1) } };
     const m = new THREE.Mesh(quad, new THREE.ShaderMaterial({ uniforms: u, ...PREMUL, vertexShader: 'varying vec2 v; void main(){ v = uv*2. - 1.; vec4 c = modelViewMatrix*vec4(0., 0., 0., 1.); c.xy += position.xy*length(modelMatrix[0].xyz); c.z += .9; gl_Position = projectionMatrix*c; }',
       fragmentShader: `varying vec2 v; uniform float k, seed; uniform vec3 color; float h(float x){ return fract(sin(x*91.7 + seed*13.)*4375.5); }
-        void main(){ float r = length(v), a = atan(v.y, v.x)/6.2832 + .5, n = 11., i = floor(a*n), f = fract(a*n), st = floor(k*3.); float tip = (.45 + .55*h(i + st*7.))*(1. - .25*st/3.), edge = mix(.2, tip, pow(1. - abs(f - .5)*2., 1.5)); if (st > 1.5 && r < edge*.55) discard;
+        void main(){ float r = length(v), a = atan(v.y, v.x)/6.2832 + .5, n = 11., i = floor(a*n), f = fract(a*n), st = floor(k*3.); float tip = (.45 + .55*h(i + st*7.))*(1. - .25*st/3.), edge = mix(.2, tip, pow(1. - abs(f - .5)*2., 1.5)); if (r < edge*smoothstep(.1, .5, k)*.8) discard; /* it opens from the middle at once, so both bodies are seen while time stands still */
           float in_ = step(r, edge), hot = step(r, edge*.62), ink = step(r, edge + .045); if (ink < .5) discard; vec3 c = mix(vec3(0.), mix(color, mix(color, vec3(1.), .8), hot), in_); gl_FragColor = vec4(c, 1.);
           #include <colorspace_fragment>
         }` })); m.position.copy(at); m.scale.setScalar(size * 2); m.renderOrder = 11; this.add(m, life, (_t, k) => { u.k.value = k; });
+  }
+  /** What comes out of the far side of a body when it is hit: torn spikes, thrown the way the blow went, flat to the camera like a stroke of ink. */
+  burst(at: V3, dir: V3, len: number, color: string, hot: string, life = .22) {
+    const u = { k: { value: 0 }, seed: { value: rnd(9) }, d: { value: dir.clone().normalize() }, color: { value: hdr(color, 1.5) }, hot: { value: hdr(hot, 2.2) } };
+    const m = new THREE.Mesh(quad, new THREE.ShaderMaterial({ uniforms: u, ...PREMUL, vertexShader: `varying vec2 v; uniform vec3 d; void main(){ v = uv; vec4 c = modelViewMatrix*vec4(0., 0., 0., 1.); vec3 q = (viewMatrix*vec4(d, 0.)).xyz; float flat_ = length(q.xy); vec2 x = flat_ > .05 ? q.xy/flat_ : vec2(0., 1.), y = vec2(-x.y, x.x); float s = length(modelMatrix[0].xyz); c.xy += (x*(uv.x - .12)*max(.55, flat_) + y*(uv.y - .5)*.85)*s; c.z -= .5; gl_Position = projectionMatrix*c; }`,
+      fragmentShader: `varying vec2 v; uniform float k, seed; uniform vec3 color, hot; float h(float x){ return fract(sin(x*91.7 + seed*13.)*4375.5); }
+        void main(){ float x = v.x, y = (v.y - .5)*2., open = 1. - pow(1. - min(1., k*3.5), 3.), a = atan(y*.85, x + .02)/1.35; if (abs(a) > 1.) discard; float n = 9., i = floor((a*.5 + .5)*n), f = fract((a*.5 + .5)*n), r = length(vec2(x, y*.6));
+          float reach = open*(.35 + .65*h(i + 3.))*(1. - .55*a*a), near = k*k*1.05*(.5 + .5*h(i + 9.)), w = 1. - abs(f - .5 - .2*(h(i) - .5))*2.; float body = step(near, r)*step(r, reach*w + .02), ink = step(near - .02, r)*step(r, (reach + .05)*min(1., w + .13) + .02); if (ink < .5) discard;
+          float core = step(r, reach*w*.72)*step(.42, w); vec3 c = body > .5 ? mix(color, hot, core) : vec3(.01, .008, .02); gl_FragColor = vec4(c, 1.);
+          #include <colorspace_fragment>
+        }` })); m.position.copy(at); m.scale.setScalar(len); m.renderOrder = 10; this.add(m, life, (_t, k) => { u.k.value = k; });
   }
   tick(dt: number) {
     now.value += dt; for (const x of this.later.filter((q) => q.t <= now.value)) x.f(); this.later = this.later.filter((q) => q.t > now.value);
