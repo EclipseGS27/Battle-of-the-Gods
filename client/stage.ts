@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GODS, RULES as R, SHOTS, type GodId, type ShotKind } from '../src/sim/data';
 import type { Ent, Ev, Fight, Fighter } from '../src/sim/sim';
-import { Arena } from './arena'; import { Body, type Asset } from './body'; import { pose } from './poses'; import { Lens } from './post'; import { Vfx, v3, type Sweep, type V3, preloadSheets } from './vfx'; import { play } from './audio';
+import type { Arena } from './arena'; import { STAGES, type StageId } from './stages'; import { Body, type Asset } from './body'; import { pose } from './poses'; import { Lens } from './post'; import { Vfx, v3, type Sweep, type V3, preloadSheets } from './vfx'; import { play } from './audio';
 
 /** Edge light, dark and smoke of each god's effects: one hue each. */
 export const HUE: Record<GodId, { c: string; e: string; dark: string; smoke: string }> = { Cthulhu: { c: '#1fd68c', e: '#c8ffe6', dark: '#06221a', smoke: '#2f4a44' }, Nyarlathotep: { c: '#5a6bff', e: '#ff5a78', dark: '#0a0820', smoke: '#241f44' }, Hastur: { c: '#ffb21a', e: '#fff0b8', dark: '#2c1c06', smoke: '#6b5226' }, Ithaqua: { c: '#7fd8ff', e: '#ffffff', dark: '#1c3644', smoke: '#b9d6e2' } };
@@ -39,8 +39,9 @@ function warning(r: number, color: string) { const u = { k: { value: 0 }, c: { v
 interface Loose { o: THREE.Object3D; tick: (e: Ent, t: number) => void; go?: (e: Ent) => void; warn?: ReturnType<typeof warning> }
 interface Seen { b: Body; at: V3; was: V3; run: number; flinch: number; yaw: number; ring: THREE.Mesh; mark: THREE.Mesh; act: string; ghost: number; gone: number }
 export class Stage {
-  scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(50, 1, .1, 400); v = new Vfx(); arena = new Arena(); seen: Seen[] = []; yaw = 0; lens: Lens; private things = new Map<number, Loose>(); private eye = v3(0, 6, -14); private look = v3(0, 1, 0); private t = 0; private cut = 0; private cutOn = -1; private far = 0; private punch = 0; private roll = 0; private bored = 0;
-  constructor(readonly r: THREE.WebGLRenderer, assets: Asset[], readonly s: Fight, /** Seats held by people on this machine. */ readonly mine: number[]) {
+  scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(50, 1, .1, 400); v = new Vfx(); arena: Arena; seen: Seen[] = []; yaw = 0; lens: Lens; private things = new Map<number, Loose>(); private eye = v3(0, 6, -14); private look = v3(0, 1, 0); private t = 0; private cut = 0; private cutOn = -1; private far = 0; private punch = 0; private roll = 0; private bored = 0;
+  constructor(readonly r: THREE.WebGLRenderer, assets: Asset[], readonly s: Fight, /** Seats held by people on this machine. */ readonly mine: number[], where: StageId = 'temple') {
+    this.arena = STAGES[where].make(); this.v.surface = this.arena.surface; this.v.struck = (p, k) => this.arena.touch?.(p.x, p.z, .5 + k * .8, .1 + k * .16);
     this.scene.add(this.arena.group, this.v.group); this.scene.fog = null; this.lens = new Lens(r, this.scene, this.camera);
     s.fs.forEach((f, i) => { const g = GODS[f.god], twin = s.fs.findIndex((q) => q.god === f.god) !== i, b = new Body(assets[i], g.tall, twin ? SEAT[i] : g.color); this.scene.add(b.root);
       const ring = new THREE.Mesh(new THREE.RingGeometry(.6, .645, 40), new THREE.MeshBasicMaterial({ color: SEAT[i], transparent: true, opacity: .85, depthWrite: false })); ring.rotation.x = -PI / 2; ring.renderOrder = 3; const mark = new THREE.Mesh(new THREE.ConeGeometry(.13, .26, 4).rotateX(PI), new THREE.MeshBasicMaterial({ color: '#fff' })); mark.visible = false; this.scene.add(ring, mark);
@@ -179,9 +180,11 @@ export class Stage {
       const f = s.fs[this.cutOn], k = 1 - this.cut / (R.omen / 60 + .12), p = this.seen[this.cutOn].at, T = GODS[f.god].tall, sd = this.cutOn % 2 ? 1 : -1, e = 1 - (1 - k) ** 4, d = 6.3 - 1.9 * e; this.eye.set(p.x + f.fx * d + -f.fz * sd * 1.5, .55 + .5 * k + p.y, p.z + f.fz * d + f.fx * sd * 1.5); this.look.set(p.x, p.y + T * (.56 + .06 * e), p.z); this.roll = -.16 * sd * (1 - e * .5);
     } else { const k = 1 - exp(-dt * (this.cut > -.4 ? 14 : 7.5)); this.eye.lerp(eye, k); this.look.lerp(look, 1 - exp(-dt * 10)); this.roll += (0 - this.roll) * min(1, dt * 8); }
     const c = this.camera, q = still ? 0 : v.trauma * v.trauma, n = this.t * 34; c.position.copy(this.eye); c.position.y = max(.4, c.position.y); c.lookAt(this.look); c.rotateX((sin(n * 1.1) + sin(n * 2.3)) * .014 * q); c.rotateY((sin(n * 1.3 + 2) + sin(n * 1.9)) * .014 * q); c.rotateZ(sin(n * .9) * .02 * q + this.roll); const fov = (this.cut > 0 ? 40 : 50) - 5 * min(1, this.punch); if (Math.abs(c.fov - fov) > .05) { c.fov = this.cut > 0 ? fov : lerp(c.fov, fov, min(1, dt * 24)); c.updateProjectionMatrix(); }
-    if (still) v.impact = 0; c.updateMatrixWorld(); this.lens.draw(dt, v, c); void this.bored;
+    if (still) v.impact = 0; c.updateMatrixWorld(); if (wd) this.wade(wd); this.arena.before?.(this.r, wd); this.lens.draw(dt, v, c); void this.bored;
   }
-  dispose() { for (const q of this.things.values()) this.scene.remove(q.o); this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.geometry && !(m as unknown as THREE.SkinnedMesh).isSkinnedMesh) m.geometry.dispose(); }); }
+  /** Feet, and a body in flight close over it, leave a trail in the water or the grass. */
+  private wade(dt: number) { this.s.fs.forEach((f, i) => { const p = this.seen[i].b.root; if (!p.visible || f.y > .5) return; const sp = Math.hypot(f.vx, f.vz), st = p.position, side = sin(this.seen[i].run) > 0 ? .22 : -.22; this.arena.touch?.(st.x - f.fz * side, st.z + f.fx * side, .55, min(.09, .004 + sp * .0045) * min(2, dt * 60)); }); }
+  dispose() { this.arena.dispose?.(); for (const q of this.things.values()) this.scene.remove(q.o); this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.geometry && !(m as unknown as THREE.SkinnedMesh).isSkinnedMesh) m.geometry.dispose(); }); }
 }
 const k_sun = new THREE.Vector3();
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
