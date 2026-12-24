@@ -11,8 +11,8 @@ def parts(v,f,keep=.004):
     n=len(v);c=coo_matrix((np.ones(len(f)*2),(np.r_[f[:,0],f[:,1]],np.r_[f[:,1],f[:,2]])),shape=(n,n));_,l=connected_components(c,directed=False)
     s=np.bincount(l);ok=s[l]>=keep*n;return sub(v,f,ok[f].all(1))
 def sub(v,f,m): f=f[m];u,i=np.unique(f,return_inverse=True);return v[u],i.reshape(-1,3).astype(np.int32)
-def raw(name,n):
-    d=np.load(f'{S}gen/{name}.npz');v,f=parts(d['v'],d['f']);a,b=fs.simplify(v,f,target_count=n);return parts(a.astype(np.float32),b.astype(np.int32),.001)
+def raw(name,n,keep=.004):
+    d=np.load(f'{S}gen/{name}.npz');v,f=parts(d['v'],d['f'],keep);a,b=fs.simplify(v,f,target_count=n);return parts(a.astype(np.float32),b.astype(np.int32),.001)
 def alpha(name): return cv2.imread(f'{S}cut/{name}.png',-1)
 def contour(m,step=5):
     c,_=cv2.findContours(m.astype(np.uint8),cv2.RETR_LIST,cv2.CHAIN_APPROX_NONE);P=[];N=[]
@@ -49,10 +49,11 @@ def main(g):
     c=G[g];m={k:np.array(p,float)*K for k,p in M[g].items()};cx=m['pelvis'][0]
     af=alpha(f'{g}-FRONT');A=af[...,3];ys=np.where((A>128).any(1))[0];foot,top=ys.max()+1,ys.min();hh=foot-top
     v,f=raw(g,c.get('body',120000));k,t,iou=place(v,f,'FRONT',A);b=warp_front(v,f,k,t,A);log('body fits front',round(iou,3),len(f))
-    zc=np.median(b[(np.abs(b[:,0]-cx)<30)&(np.abs(b[:,1]-m['chest'][1])<40),2]);b[:,2]-=zc
+    mids=[np.percentile(b[(np.abs(b[:,0]-m[n][0])<25)&(np.abs(b[:,1]-m[n][1])<25),2],[2,98]).mean() for n in('chest','pelvis','kneeL','kneeR')];zc=np.average(mids,weights=[2,2,1,1]);log('middle of chest, hips, knees',np.round(mids),'->',round(float(zc)))
+    b[:,2]-=zc
     full=(b.copy(),f.copy())
     # ---- head
-    x0,y0,s=c['crop'];ha=np.zeros((H,W),np.uint8);ha[y0:min(H,y0+s),x0:x0+s]=A[y0:y0+s,x0:x0+s];hv,hf=raw(g+'-HEAD',c.get('head',100000))
+    x0,y0,s=c['crop'];ha=np.zeros((H,W),np.uint8);ha[y0:min(H,y0+s),x0:x0+s]=A[y0:y0+s,x0:x0+s];hv,hf=raw(g+'-HEAD',c.get('head',100000),c.get('bits',.004))
     if c.get('yaw'): a=np.radians(c['yaw']);hv=hv@np.array([[np.cos(a),0,-np.sin(a)],[0,1,0],[np.sin(a),0,np.cos(a)]],np.float32)
     k2,t2,iou=place(hv,hf,'FRONT',ha);bx=(x0+14,0,x0+s-14,y0+s-14);h=warp_front(hv,hf,k2,t2,ha,bx);log('head fits front',round(iou,3),len(hf))
     # depth of the head: from the side drawings, measured against the body's side outline below the hands
@@ -91,6 +92,11 @@ def main(g):
         o_=np.zeros(dm,np.uint8);V.solid(P_(((v_-lo_)*sv).astype(np.float32)),P_(np.ascontiguousarray(f_,np.int32)),len(f_),*[int(x) for x in dm],P_(o_));return o_
     from concurrent.futures import ThreadPoolExecutor as TP
     with TP(2) as tp: OB,OH=tp.map(lambda a_:solid(*a_),[(b,f),(h,hf)])
+    if c.get('close'): kz=int(c['close']);bs=nd.generate_binary_structure(3,1);OH=nd.binary_closing(np.pad(OH,kz+1),bs,iterations=kz)[kz+1:-kz-1,kz+1:-kz-1,kz+1:-kz-1].astype(np.uint8)
+    if c.get('shave'): # a splinter in front of the face: cut back to the level of its surroundings
+        x0_,y0_,x1_,y1_,r_=c['shave'];i0,i1=[int((q*K-lo_[0])*sv) for q in(x0_,x1_)];j0,j1=[int((q*K-lo_[1])*sv) for q in(y0_,y1_)]
+        a_=OH[i0:i1,j0:j1];nz=a_.shape[2];top=np.where(a_.any(2),nz-1-a_[:,:,::-1].argmax(2),-1);md=nd.median_filter(top,size=int(r_)*4+1,mode='nearest');bad=nd.binary_dilation(top>md+3,iterations=2)&(md>0);log('shaved',int(bad.sum()),'columns of',bad.size)
+        zi=np.arange(nz)[None,None];a_[bad[...,None]&(zi>md[...,None])]=0;a_[bad[...,None]&(zi<=md[...,None])&(zi>md[...,None]-6)]=1
     log('volumes',dm)
     gx,gy=np.meshgrid((np.arange(dm[0])+.5)/sv+lo_[0],(np.arange(dm[1])+.5)/sv+lo_[1],indexing='ij')
     def weight(poly):
@@ -175,6 +181,9 @@ def main(g):
     if 'hair' in c and 'beard' in c:
         hm=c['hair'](af[...,2::-1]).astype(np.uint8);hm=cv2.morphologyEx(cv2.morphologyEx(hm,cv2.MORPH_OPEN,np.ones((5,5))),cv2.MORPH_CLOSE,np.ones((11,11)));dh=cv2.distanceTransform(1-hm,cv2.DIST_L2,5);xi=np.clip(vv[:,0].astype(int),0,W-1);yi=np.clip(vv[:,1].astype(int),0,H-1);kc=np.maximum(kc,ss(2,9,dh[yi,xi])*cv2_poly(c['beard'],vv[:,:2])*(vv[:,2]>c.get('beardz',-20)))
     w[ishead]=(w*kc[:,None]+hd*(1-kc[:,None]))[ishead]
+    pl=np.zeros(len(P))
+    if 'plume' in c: # a crest that hangs down the back: held at the helmet, loose below
+        pl=c['plume'](vv[:,0]/K,vv[:,1]/K,vv[:,2]/K).astype(float);u_=ss(ny-.16,hy+.02,y);pw=np.zeros_like(w);pw[:,dn.index('Head')]=u_;pw[:,dn.index('Spine02')]=1-u_;w=w*(1-pl[:,None])+pw*pl[:,None]
     # smooth weights over the surface a little
     e=np.vstack([ff[:,[0,1]],ff[:,[1,2]],ff[:,[2,0]]]);L=coo_matrix((np.ones(len(e)*2),(np.r_[e[:,0],e[:,1]],np.r_[e[:,1],e[:,0]])),shape=(len(P),)*2).tocsr();L.data[:]=1;dg=np.asarray(L.sum(1)).ravel()
     for _ in range(4): w=.5*w+.5*(L@w)/dg[:,None]
@@ -183,6 +192,7 @@ def main(g):
     hair=ss(c.get('hair0',.08),c.get('hair0',.08)+.12,skull)*ishead*c.get('hairsoft',.6);soft=np.where(ishead,hair,soft)
     soft*=1-kc
     if c.get('tail'): soft=np.maximum(soft,.8*ss(.10,.24,-P[:,2])*ss(.62,.5,y)*(np.abs(P[:,0])<.4))
+    soft=np.maximum(soft,pl*.75*ss(hy+.03,ny-.12,y))
     sway=.35*soft
     for _ in range(4): soft=.5*soft+.5*(L@soft)/dg
     np.savez(f'{S}gen/{g}-rig.npz',P=P,f=ff,j=np.array([Jt[n] for n in names]),names=names,par=[ix[par[n]] if par[n] else -1 for n in names],w=wt,jt=jt,soft=soft,sway=sway,head=ishead,cloth=cloth,px=vv,refs=json.dumps(refs,default=float),hh=hh,foot=foot,cx=cx);log('rigged')
