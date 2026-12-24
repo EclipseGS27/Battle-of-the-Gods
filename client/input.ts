@@ -39,7 +39,7 @@ export function read(d: Device, yaw: number): Input {
   }
   else { const p = navigator.getGamepads()[+d[3]]; if (p) { sx = p.axes[0] ?? 0; sy = -(p.axes[1] ?? 0); const on = (i: number) => !!p.buttons[i]?.pressed; if (on(14)) sx = -1; if (on(15)) sx = 1; if (on(12)) sy = 1; if (on(13)) sy = -1;
     // RB held turns X, Y and B into the three Miracles
-    if (on(5)) { if (on(2)) b |= B.m1; if (on(3)) b |= B.m2; if (on(1)) b |= B.m3; } else { if (on(2)) b |= B.light; if (on(3)) b |= B.heavy; if (on(1)) b |= B.dash; } if (on(0)) b |= B.jump; if (on(4)) b |= B.aegis; if (on(7)) b |= B.wrath; if (on(6) || Math.abs(p.axes[2] ?? 0) > .7) b |= B.swap; } }
+    if (on(5)) { if (on(2)) b |= B.m1; if (on(3)) b |= B.m2; if (on(1)) b |= B.m3; } else { if (on(2)) b |= B.light; if (on(3)) b |= B.heavy; if (on(1)) b |= B.dash; } if (on(0)) b |= B.jump; if (on(4)) b |= B.aegis; if (on(7)) b |= B.wrath; if (on(6)) b |= B.grab; if (on(11) || Math.abs(p.axes[2] ?? 0) > .7) b |= B.swap; } }
   const m = Math.hypot(sx, sy); if (m < .25) return { x: 0, z: 0, b }; const k = Math.min(1, m) / m; sx *= k; sy *= k; const s = Math.sin(yaw), c = Math.cos(yaw), q = (n: number) => Math.round(n * 127) / 127; return { x: q(sy * s - sx * c), z: q(sy * c + sx * s), b };
 }
 export const settle = () => hits.clear();

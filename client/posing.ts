@@ -23,6 +23,6 @@ export const mirror = (p: P): P => ({ ...p, twist: -(p.twist ?? 0), side: -(p.si
 
 /** Not part of the fight: walking on, and what the winner does. */
 export type Show = 'enter' | 'win';
-export interface Style { /** How it stands ready. */ guard: P; run: (p: number) => P; air: P; dash: P; aegis: P; charge: P; /** Wind-up, blow, and for some what follows. */ moves: Partial<Record<MoveId, [P, P, P?]>>; custom?: Partial<Record<MoveId | Show, Key[]>> }
+export interface Style { /** How it stands ready. */ guard: P; run: (p: number) => P; air: P; dash: P; aegis: P; /** Behind a block: smaller, and heavier on its feet. */ block: P; charge: P; /** Wind-up, blow, and for some what follows. */ moves: Partial<Record<MoveId, [P, P, P?]>>; custom?: Partial<Record<MoveId | Show, Key[]>> }
 export const legs = (p: number, o: { thigh: number; knee: number; lean: number; arm: number; bob: number }): P => { const s = sin(p), l = (q: number) => [o.thigh * sin(q) + 8, 12 + o.knee * max(0, cos(q - .35)), 0]; return { plant: 0, lean: o.lean, twist: -9 * s, waist: [o.lean * .35, 7 * s, 3 * cos(p)], head: [-o.lean * .9, 3 * s, 0], ll: l(p), rl: l(p + PI), la: [-o.arm * s, 10, 0], ra: [o.arm * s, 10, 0], lf: 34 - 20 * s, rf: 34 + 20 * s, mv: [0, 0, -.03 + o.bob * Math.abs(cos(p))] }; };
 
