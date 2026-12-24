@@ -2,6 +2,8 @@
 
 Arena fighter for 2 to 4 friends. Greek, Roman and Egyptian gods. Runs in the browser, so joining a match means opening a link.
 
+**Who it is for:** you and your friends, most of whom have never played a fighting game. It has to look and feel amazing in the first five minutes, and still have something left to learn months later. What that means for the game is in [RESEARCH.md](RESEARCH.md).
+
 Art direction, asset list and ChatGPT prompts are in [ART_ASSETS.md](ART_ASSETS.md).
 
 **Where it stands:** the first playable fight exists, with four Great Old Ones from Elder Front as test fighters. See [section 11](#11-build-order) for what is in and what is not. Numbers marked *built* are the ones in `src/sim/data.ts`; the rest are starting values. No human playtest yet, only computers fighting each other.
@@ -105,7 +107,7 @@ No motion inputs, no command lists and **no camera to steer**: it frames the fig
 | Skill | What a good player gets |
 |---|---|
 | **Perfect dash** (in the first 7 frames) | The dash is free and earns Worship |
-| **Aegis on time** (10 frames) | Attacker staggered, 25 Divinity back |
+| **Aegis on time** (10 frames) | Attacker staggered, 25 Divinity back. *Today this is a guess, not timing: Light and Heavy land faster than a person can react. See [RESEARCH.md](RESEARCH.md#the-parry)* |
 | **Reading a Blink** | The gold flicker shows where they will appear. Be ready and it costs them half their bar for nothing |
 | **Smite as a read** | Beats Aegis, loses to a quick Light |
 | **Walls** | A flying god who hits the edge bounces back for 30 more damage and another follow-up |

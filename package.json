@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "test": "vitest run test/sim",
-    "balance": "vitest run tools --reporter=verbose",
+    "balance": "vitest run tools/balance --reporter=verbose",
+    "beginner": "vitest run tools/beginner --reporter=verbose",
     "typecheck": "tsc",
     "build": "tsc && vite build"
   },

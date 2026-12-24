@@ -10,5 +10,6 @@ npm run dev
 Then open http://localhost:5173. The controls are on the first screen.
 
 - [Game design](docs/GAME_DESIGN.md)
+- [What makes these games work, and what ours is missing](docs/RESEARCH.md)
 - [Art assets](docs/ART_ASSETS.md)
 - [Credits](docs/CREDITS.md)
