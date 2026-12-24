@@ -20,3 +20,7 @@
 | Recorded motion in `motion.bin` | Meshy, made or taken from its library with the owner's own account (paid plan): 105 library clips, listed by number in `tools/motion/library.json`, and 42 made from a written description. Its `prime` motion model was not used. Who each god was studied from: `docs/ANIMATION.md` |
 | `fits.bin` | Worked out by `tools/fit.mjs` |
 | Mountain, sea monster, doors, scales, legionaries, wolf, lioness, coffin, sun and the other things the six gods call up | Built in code in `client/forms.ts` and `client/miracles.ts`. No files, nothing taken from elsewhere |
+
+## Online play
+
+[PeerJS](https://peerjs.com) (MIT) and its free public meeting point, which only introduces players to each other.
