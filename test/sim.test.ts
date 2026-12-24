@@ -38,10 +38,10 @@ describe('the fight', () => {
 });
 
 describe('what only one god does', () => {
-  const rules = (ev: Ev[], r: string) => ev.filter((e) => e.k === 'rule' && e.r === r);
+  const rules = (ev: Ev[], r: string) => ev.filter((e) => e.k === 'law' && e.r === r);
   it('Zeus: light hits store charges, and a heavy sets them off and jumps to whoever is near', () => {
     const s = new Fight('war', ['Zeus', 'Cthulhu', 'Hastur']); s.fs[0].x = -.9; s.fs[1].x = .9; s.fs[2].x = 3.5; s.fs[2].z = 1; const ev: Ev[] = []; for (let t = 0; t < 90; t++) { const f = s.fs[0]; ev.push(...s.step([t % 3 ? hold(f.act === 'l2' && f.landed ? B.heavy : f.act === 'launch' ? 0 : B.light) : no, no, no])); if (f.act === 'launch') break; }
-    expect(s.fs[1].mark).toBe(2); s.fs[1].stop = 0; for (let t = 0; t < 80; t++) ev.push(...s.step([t === 40 ? hold(B.heavy) : t === 41 ? hold(B.heavy) : no, no, no])); s.fs[0].x = 0; s.fs[1].x = 1.6; s.fs[1].y = 0; for (let t = 0; t < 40; t++) ev.push(...s.step([t > 4 && t < 8 ? hold(B.heavy) : no, no, no])); expect(rules(ev, 'static').length).toBeGreaterThan(0); expect(s.fs[1].mark).toBe(0); expect(s.fs[2].hp).toBeLessThan(1000);
+    expect(s.fs[1].volt).toBe(2); s.fs[1].stop = 0; for (let t = 0; t < 80; t++) ev.push(...s.step([t === 40 ? hold(B.heavy) : t === 41 ? hold(B.heavy) : no, no, no])); s.fs[0].x = 0; s.fs[1].x = 1.6; s.fs[1].y = 0; for (let t = 0; t < 40; t++) ev.push(...s.step([t > 4 && t < 8 ? hold(B.heavy) : no, no, no])); expect(rules(ev, 'static').length).toBeGreaterThan(0); expect(s.fs[1].volt).toBe(0); expect(s.fs[2].hp).toBeLessThan(1000);
   });
   it('Poseidon: his hits leave water, and he is faster on it', () => { const s = face(1.6, 'Poseidon', 'Hastur'); run(s, 20, at(0, B.light)); expect(s.ents.some((e) => e.k === 'pool')).toBe(true); s.fs[0].act = 'idle'; expect(s.wet(s.fs[0])).toBe(true); });
   it('Mars: every hit raises a legionary, and they take blows for him', () => { const s = face(1.6, 'Mars', 'Hastur'); run(s, 60, tap(B.light)); const n = s.fs[0].legion; expect(n).toBeGreaterThan(2); const t = face(1.6, 'Hastur', 'Mars'), u = face(1.6, 'Hastur', 'Mars'); t.fs[1].legion = 6; run(t, 20, at(0, B.light)); run(u, 20, at(0, B.light)); expect(t.fs[1].hp).toBeGreaterThan(u.fs[1].hp); expect(t.fs[1].legion).toBeLessThan(6); });

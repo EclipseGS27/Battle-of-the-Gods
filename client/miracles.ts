@@ -56,10 +56,10 @@ export class Miracles {
 
   // ---------------------------------------------------------------- what is always about them
   step(ev: Ev[]) {
-    const { s, v, seen, hue } = this.h; F.formsTick(1 / 60); for (const e of ev) if (e.k === 'rule') this.rule(e); else if (e.k === 'rebirth') { const l = this.legion[e.i]; if (l) for (const q of l.at) q.on = 0; }
+    const { s, v, seen, hue } = this.h; F.formsTick(1 / 60); for (const e of ev) if (e.k === 'law') this.rule(e); else if (e.k === 'rebirth') { const l = this.legion[e.i]; if (l) for (const q of l.at) q.on = 0; }
     s.fs.forEach((f, i) => {
       const at = seen[i].at, n = s.tick + i * 7, dead = f.act === 'dead', p = this.h.pos(i);
-      if (f.mark && !dead && n % max(5, 22 - f.mark * 6) === 0) { const a = Math.random() * 6.28, q = p.clone().add(v3(sin(a) * .5, rnd(-.7, .7), cos(a) * .5)), z = p.clone().add(v3(sin(a + 2) * .6, rnd(-.6, .9), cos(a + 2) * .6)); v.bolt(q, z, f.mark > 2 ? '#ffe27a' : hue.Zeus.c, { life: .16, width: .012 + .006 * f.mark, wild: .3, forks: 1 }); if (f.mark > 2) v.sparks(q, { n: 4, color: '#ffe27a', speed: 3, life: .3 }); }
+      if (f.volt && !dead && n % max(5, 22 - f.volt * 6) === 0) { const a = Math.random() * 6.28, q = p.clone().add(v3(sin(a) * .5, rnd(-.7, .7), cos(a) * .5)), z = p.clone().add(v3(sin(a + 2) * .6, rnd(-.6, .9), cos(a + 2) * .6)); v.bolt(q, z, f.volt > 2 ? '#ffe27a' : hue.Zeus.c, { life: .16, width: .012 + .006 * f.volt, wild: .3, forks: 1 }); if (f.volt > 2) v.sparks(q, { n: 4, color: '#ffe27a', speed: 3, life: .3 }); }
       if (f.plague && !dead) { if (n % 5 === 0) v.smoke('dust', p.clone().add(v3(rnd(-.4, .4), rnd(-.4, .7), rnd(-.4, .4))), { size: .7, grow: 1.6, life: .7, color: '#a03a28', alpha: .75, heat: '#ff3a14', power: .5, rise: 1 }); if (n % 9 === 0) v.sparks(p, { n: 3, color: '#ff5a2a', speed: 1.5, life: .5, fall: -2, from: .5, size: .03 }); }
       if (f.god === 'Sekhmet' && !dead && f.thirst > 18) { const k = f.thirst / 100, full = f.thirst >= 100; if (n % (full ? 2 : k > .55 ? 4 : 8) === 0) { const b = seen[i].b.bone(['L_Hand', 'R_Hand', 'Head', 'L_Hand', 'R_Hand', 'Hip'][floor(n / 2) % 6]); v.smoke('blast', b, { size: .35 + .45 * k, grow: 1.4, life: .35 + .2 * k, color: '#b8441c', alpha: .7, heat: full ? '#ffc04a' : hue.Sekhmet.c, power: 1.2 + 1.4 * k, rise: 2.4 }); if (k > .5) v.sparks(b, { n: 3, color: '#ffcf6a', speed: 1.4, life: .6, fall: -3, size: .035 }); } }
       if (f.god === 'Poseidon' && !dead && at.y < .1 && hypot(f.vx, f.vz) > 3 && s.wet(f) && n % 5 === 0) { v.smoke('splash', at.clone().setY(.25), { size: 1.1, grow: 1.4, life: .4, color: '#8fe9f2', alpha: .7 }); v.sparks(at.clone().setY(.1), { n: 6, color: '#dffcff', speed: 3, dir: UP, spread: .8, life: .35 }); }
@@ -79,7 +79,7 @@ export class Miracles {
   /** What Anubis sees: a heart, heavier the more its owner has hurt. */
   private heart(f: Fighter, i: number) { const m = this.hearts[i]; if (!m) return; const k = min(1, f.dealt / 900), on = f.act !== 'dead' && k > .04; m.o.visible = on; if (!on) return; const { s, seen } = this.h, t = s.tick / 60, beat = max(0, sin(t * (5 + 5 * k))) ** 6; m.o.position.copy(seen[i].at).add(v3(0, 2.75 + seen[i].b.tall * .12 + .05 * sin(t * 2), 0)); m.o.scale.setScalar((.16 + .34 * k) * (1 + .16 * beat)); m.o.rotation.y = t * .8; m.u.heat.value = beat * (.4 + .8 * k); }
 
-  private rule(e: Extract<Ev, { k: 'rule' }>) {
+  private rule(e: Extract<Ev, { k: 'law' }>) {
     const { v, s, hue, pan } = this.h, h = hue[s.fs[e.i].god], p = v3(e.x, e.y + 1.1, e.z), x = pan.call(this.h, e.x, e.z);
     switch (e.r) {
       case 'charge': { for (let n = 0; n < e.n; n++) { const a = n * 2.1 + s.tick; v.bolt(p.clone().add(v3(sin(a), .9, cos(a))), p.clone().add(v3(sin(a + 2), -.8, cos(a + 2))), h.c, { life: .2, width: .016, wild: .22, forks: 1 }); } if (e.n > 2) { v.ripple(p, 1.6, .7); v.rays(p, 1.3, '#ffe27a', .3, 7); } play('bolt', .18 + .08 * e.n, 1.9 - .15 * e.n, x); return; }

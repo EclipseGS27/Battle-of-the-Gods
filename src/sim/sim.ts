@@ -11,7 +11,7 @@ export interface Fighter {
   hp: number; div: number; worship: number; souls: number; act: Act; t: number; stop: number; safe: number; stun: number; jumps: number; airs: number;
   target: number; held: number; buf: number; bufT: number; struck: number; landed: boolean; missed: boolean; /** Frames spent in this combo, and blows taken in it. */ leash: number; combo: number; walled: boolean; grip: number;
   by: number[]; byAt: number[]; last: MoveId[]; lastBy: number; slow: number; hitN: number; hitT: number;
-  /** Zeus's charges on this god, how long they hold, and whose. */ mark: number; markT: number; markBy: number; /** Mars: legionaries behind him. */ legion: number; /** Janus: 0 the young face, 1 the old one. */ face: number;
+  /** Zeus's charges on this god, how long they hold, and whose. */ volt: number; voltT: number; voltBy: number; /** Mars: legionaries behind him. */ legion: number; /** Janus: 0 the young face, 1 the old one. */ face: number;
   /** Damage dealt this life, which is what Anubis weighs. */ dealt: number; /** Sekhmet: 0 to 100, and how long before it fades. */ thirst: number; thirstT: number; plague: number; plagueBy: number;
   /** Where he stood, frame by frame, three seconds back. */ past: number[]; /** Frames before another door will take him. */ gated: number; /** Speed or charge of the move going on. */ go: number; pow: number;
 }
@@ -19,7 +19,7 @@ export interface Ent { id: number; k: ShotKind; o: number; x: number; y: number;
 export type Ev =
   | { k: 'hit'; a: number; v: number; x: number; y: number; z: number; w: number; dmg: number; m: string; ent?: ShotKind; combo: number }
   | { k: 'act'; i: number; act: Act } | { k: 'parry' | 'broken'; a: number; v: number } | { k: 'dodge' | 'jump' | 'land' | 'blink' | 'unblink' | 'burst' | 'rebirth' | 'charged' | 'empty' | 'wall'; i: number; x: number; y: number; z: number }
-  | { k: 'rule'; r: Rule; i: number; v: number; n: number; x: number; y: number; z: number }
+  | { k: 'law'; r: Rule; i: number; v: number; n: number; x: number; y: number; z: number }
   | { k: 'shot'; id: number; s: ShotKind; o: number; x: number; z: number } | { k: 'go'; id: number; s: ShotKind; o: number; x: number; z: number } | { k: 'end'; id: number; s: ShotKind; o: number; x: number; z: number; hitting: boolean }
   | { k: 'omen'; i: number } | { k: 'ko'; i: number; by: number } | { k: 'round'; by: number } | { k: 'over'; by: number };
 /** What only one god does. static: charges go off. raise, fall, legion: a legionary comes, dies, strikes. face: Janus turns his head. gate: somebody comes out of a door. guard, door: stopped by the shield wall, thrown back by the door. */
@@ -34,13 +34,13 @@ export class Fight {
   fs: Fighter[] = []; ents: Ent[] = []; ev: Ev[] = []; tick = 0; omen = 0; omenBy = -1; over = -1; wait = 0; round = 1; /** Every blow of the last while, for the Gates of War. */ private log: number[] = []; private ids = 1; private seed: number;
   constructor(readonly mode: Mode, gods: GodId[], seed = 1, teams?: number[]) {
     this.seed = seed >>> 0 || 1;
-    gods.forEach((god, i) => this.fs.push({ i, god, team: teams?.[i] ?? i, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, fx: 1, fz: 0, hp: R.hp, div: R.divinity, worship: 0, souls: 0, act: 'idle', t: 0, stop: 0, safe: 0, stun: 0, jumps: 2, airs: 0, target: -1, held: 0, buf: 0, bufT: 0, struck: 0, landed: false, missed: true, leash: 0, combo: 0, walled: false, grip: -1, by: gods.map(() => 0), byAt: gods.map(() => -9999), last: [], lastBy: -1, slow: 0, hitN: 0, hitT: 0, mark: 0, markT: 0, markBy: -1, legion: 0, face: 0, dealt: 0, thirst: 0, thirstT: 0, plague: 0, plagueBy: -1, past: [], gated: 0, go: 0, pow: 0 }));
+    gods.forEach((god, i) => this.fs.push({ i, god, team: teams?.[i] ?? i, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, fx: 1, fz: 0, hp: R.hp, div: R.divinity, worship: 0, souls: 0, act: 'idle', t: 0, stop: 0, safe: 0, stun: 0, jumps: 2, airs: 0, target: -1, held: 0, buf: 0, bufT: 0, struck: 0, landed: false, missed: true, leash: 0, combo: 0, walled: false, grip: -1, by: gods.map(() => 0), byAt: gods.map(() => -9999), last: [], lastBy: -1, slow: 0, hitN: 0, hitT: 0, volt: 0, voltT: 0, voltBy: -1, legion: 0, face: 0, dealt: 0, thirst: 0, thirstT: 0, plague: 0, plagueBy: -1, past: [], gated: 0, go: 0, pow: 0 }));
     for (const f of this.fs) this.place(f);
   }
   rnd() { this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0; return this.seed / 4294967296; }
   private say(k: 'dodge' | 'jump' | 'land' | 'blink' | 'unblink' | 'burst' | 'rebirth' | 'charged' | 'empty' | 'wall', f: Fighter) { this.ev.push({ k, i: f.i, x: f.x, y: f.y, z: f.z }); }
-  private place(f: Fighter) { const s = SPOT[f.i]; Object.assign(f, { x: s[0], y: 0, z: s[1], vx: 0, vy: 0, vz: 0, fx: -s[0] / 6 || 0, fz: -s[1] / 6 || 0, act: 'idle', t: 0, stop: 0, stun: 0, leash: 0, combo: 0, grip: -1, jumps: 2, airs: 0, slow: 0, mark: 0, markT: 0, legion: 0, dealt: 0, thirst: 0, thirstT: 0, plague: 0, past: [], gated: 0 }); }
-  private rule(r: Rule, f: Fighter, v = f, n = 0) { this.ev.push({ k: 'rule', r, i: f.i, v: v.i, n, x: v.x, y: v.y, z: v.z }); }
+  private place(f: Fighter) { const s = SPOT[f.i]; Object.assign(f, { x: s[0], y: 0, z: s[1], vx: 0, vy: 0, vz: 0, fx: -s[0] / 6 || 0, fz: -s[1] / 6 || 0, act: 'idle', t: 0, stop: 0, stun: 0, leash: 0, combo: 0, grip: -1, jumps: 2, airs: 0, slow: 0, volt: 0, voltT: 0, legion: 0, dealt: 0, thirst: 0, thirstT: 0, plague: 0, past: [], gated: 0 }); }
+  private rule(r: Rule, f: Fighter, v = f, n = 0) { this.ev.push({ k: 'law', r, i: f.i, v: v.i, n, x: v.x, y: v.y, z: v.z }); }
   /** Is he standing in his own water? */
   wet(f: Fighter) { return f.god === 'Poseidon' && f.y < 1.2 && this.ents.some((e) => (e.k === 'pool' || e.k === 'sea') && e.o === f.i && len(e.x - f.x, e.z - f.z) < e.r); }
   private water(o: number, x: number, z: number) { const mine = this.ents.filter((e) => e.k === 'pool' && e.o === o && e.t < SHOTS.pool.life), near = mine.find((e) => len(e.x - x, e.z - z) < 1.3); if (near) { near.t = Math.min(near.t, 20); return; } if (mine.length >= R.tide.max) mine[0].t = SHOTS.pool.life; this.add('pool', o, x, z, 0, 0); }
@@ -82,7 +82,7 @@ export class Fight {
     const g = GODS[f.god]; f.t++; if (f.safe) f.safe--; if (f.hitT && !--f.hitT) f.hitN = 0;
     if (f.act !== 'dead') f.div = Math.min(R.divinity, f.div + R.regen * (f.slow ? .3 : 1));
     if (this.mode === 'practice' && f.act === 'idle') { f.hp = Math.min(R.hp, f.hp + 6); if (f.i === 0) f.worship = Math.min(100, f.worship + .2); }
-    if (f.markT && !--f.markT) f.mark = 0; if (f.gated) f.gated--; f.past.push(f.x, f.z); if (f.past.length > R.faces.past * 2) f.past.splice(0, 2);
+    if (f.voltT && !--f.voltT) f.volt = 0; if (f.gated) f.gated--; f.past.push(f.x, f.z); if (f.past.length > R.faces.past * 2) f.past.splice(0, 2);
     if (f.plague > 0 && f.act !== 'dead') { f.plague--; if (f.plague % 15 === 0) this.hurt(f, Math.round(R.plague * 15), f.plagueBy); if ((f.act as Act) === 'dead') return; }
     if (f.thirst > 0) { if (f.thirstT > 0) f.thirstT--; else f.thirst = Math.max(0, f.thirst - R.thirst.fade); if (f.thirst >= 100 && f.act !== 'dead' && f.act !== 'wrath' && this.tick % 10 === 0) f.hp = Math.max(1, f.hp - R.thirst.burn * 10); }
     this.aim(f, n, !!(f.buf & (B.light | B.heavy | B.m1 | B.m2 | B.m3)));
@@ -195,14 +195,14 @@ export class Fight {
   }
   /** What follows a blow that landed. */
   private after(a: Fighter, v: Fighter, m: MoveId, e?: Ent) {
-    if (a.god === 'Zeus' && !e) { if (LIGHT.has(m)) { v.mark = v.markBy === a.i ? Math.min(R.static.max, v.mark + 1) : 1; v.markBy = a.i; v.markT = R.static.last; this.rule('charge', a, v, v.mark); } }
+    if (a.god === 'Zeus' && !e) { if (LIGHT.has(m)) { v.volt = v.voltBy === a.i ? Math.min(R.static.max, v.volt + 1) : 1; v.voltBy = a.i; v.voltT = R.static.last; this.rule('charge', a, v, v.volt); } }
     if (a.god === 'Mars' && !e && a.legion < R.legion.max) { a.legion++; this.rule('raise', a, a, a.legion); }
     if (a.god === 'Poseidon' && !e && v.y < 2) this.water(a.i, v.x, v.z);
     if (a.god === 'Sekhmet' && m !== 'wrath') { const was = a.thirst; a.thirst = Math.min(100, a.thirst + R.thirst.hit * (e ? .45 : 1)); a.thirstT = R.thirst.hold; if (was < 100 && a.thirst >= 100) this.rule('thirst', a); }
     if (e && SHOTS[e.k].plague && v.act !== 'dead') { v.plague = Math.min(720, v.plague + SHOTS[e.k].plague!); v.plagueBy = a.i; }
   }
   /** Lightning leaves everybody it was stored in, and jumps to whoever is near. Gives back what it adds to the blow. */
-  private spark(a: Fighter, v: Fighter) { const S = R.static, n = v.mark; v.mark = 0; v.markT = 0; this.rule('static', a, v, n); for (const g of this.fs) if (g !== v && this.foe(a, g) && !g.safe && len(g.x - v.x, g.z - v.z) < S.jump) { this.rule('static', a, g, n); this.blow(a, g, { at: 0, r: 0, dmg: n * S.dmg * S.share + 20, stun: 26, kb: 4, w: .5 }, 'm3'); } return n * S.dmg; }
+  private spark(a: Fighter, v: Fighter) { const S = R.static, n = v.volt; v.volt = 0; v.voltT = 0; this.rule('static', a, v, n); for (const g of this.fs) if (g !== v && this.foe(a, g) && !g.safe && len(g.x - v.x, g.z - v.z) < S.jump) { this.rule('static', a, g, n); this.blow(a, g, { at: 0, r: 0, dmg: n * S.dmg * S.share + 20, stun: 26, kb: 4, w: .5 }, 'm3'); } return n * S.dmg; }
   /** Shield wall and slammed door only cover the front. */
   private walled(v: Fighter, x: number, z: number) { const m = this.move(v); return !!m?.guard && v.t >= m.guard[0] && v.t <= m.guard[1] && (x - v.x) * v.fx + (z - v.z) * v.fz > 0; }
   /** One blow meets one god. True if it hurt. */
@@ -218,7 +218,7 @@ export class Fight {
       this.ev.push({ k: 'broken', a: a.i, v: v.i });
     }
     if (v.leash > R.leash) { v.leash = 0; v.combo = 0; v.safe = R.burstSafe; this.start(v, v.y > 0 ? 'air' : 'idle'); v.vx = v.vz = 0; for (const g of this.fs) if (this.foe(v, g) && len(g.x - v.x, g.z - v.z) < 3 && !g.safe) { const d = Math.max(.1, len(g.x - v.x, g.z - v.z)); g.vx = (g.x - v.x) / d * 13; g.vz = (g.z - v.z) / d * 13; } this.say('burst', v); return false; }
-    const small = h.stun === 0, fall = Math.max(.35, 1 - .05 * v.combo), same = a.last.includes(m), zap = a.god === 'Zeus' && v.mark > 0 && v.markBy === a.i && (m === 'heavy' || m === 'smite' || (m === 'm1' && !!e)) ? this.spark(a, v) : 0; let dmg = Math.round((h.dmg * this.force(a, v, m, e) + zap) * fall * (this.mode === 'duel' ? 1.15 : 1));
+    const small = h.stun === 0, fall = Math.max(.35, 1 - .05 * v.combo), same = a.last.includes(m), zap = a.god === 'Zeus' && v.volt > 0 && v.voltBy === a.i && (m === 'heavy' || m === 'smite' || (m === 'm1' && !!e)) ? this.spark(a, v) : 0; let dmg = Math.round((h.dmg * this.force(a, v, m, e) + zap) * fall * (this.mode === 'duel' ? 1.15 : 1));
     if (!e || !SHOTS[e.k].every) { a.last.push(m); if (a.last.length > 3) a.last.shift(); }
     if (m !== 'wrath') this.praise(a, dmg * .085 * (same ? .5 : 1));
     if (v.god === 'Mars' && v.legion > 0 && !small && m !== 'wrath') { dmg = Math.round(dmg * R.legion.shield); v.legion = Math.max(0, v.legion - R.legion.cost); this.rule('fall', v, v, v.legion); }
@@ -265,6 +265,6 @@ export class Fight {
   }
   private moveOf(e: Ent): MoveId { const m = GODS[this.fs[e.o].god].moves; return (['m1', 'm2', 'm3'] as const).find((k) => m[k].cast?.some((c) => c.k === e.k)) ?? 'wrath'; }
   /** One number for the whole state, to compare two fights. */
-  check() { let h = 7; const add = (n: number) => { h = (Math.imul(h, 31) + Math.floor(n * 1000)) | 0; }; for (const f of this.fs) { add(f.x); add(f.y); add(f.z); add(f.hp); add(f.div); add(f.worship); add(f.t); add(f.legion); add(f.thirst); add(f.mark); } for (const e of this.ents) { add(e.x); add(e.z); add(e.t); } add(this.seed); return h; }
+  check() { let h = 7; const add = (n: number) => { h = (Math.imul(h, 31) + Math.floor(n * 1000)) | 0; }; for (const f of this.fs) { add(f.x); add(f.y); add(f.z); add(f.hp); add(f.div); add(f.worship); add(f.t); add(f.legion); add(f.thirst); add(f.volt); } for (const e of this.ents) { add(e.x); add(e.z); add(e.t); } add(this.seed); return h; }
 }
 export const free = (a: Act) => ACTS_FREE.has(a);
