@@ -21,9 +21,9 @@ Researched December 2026. Opinions are from store forums and reviews, so they sh
 
 | From | In our game |
 |---|---|
-| Naraka | Our keys already matched on both clicks, Shift, Space and V, so they stay. New: **both mouse buttons at once raise the Aegis.** F still does too |
-| Sekiro, Zenless | **Middle click changes target** |
-| Sekiro | **The two side buttons are Dash and Aegis** |
+| Naraka | Our keys already matched on both clicks, Shift, Space and V, so they stay. New: **both mouse buttons at once block.** F still does too |
+| Naraka, Tekken | **Grab has a button of its own:** C, or middle click. Changing target moved from middle click to Tab, the wheel and the flick |
+| Sekiro | **The two side buttons are Dash and Block** |
 | Sekiro's complaint | **The mouse turns the view**, and the camera waits a second after your hand stops before it comes home. It turns only so far that you never lose your opponent |
 | Our own | In War, **a flick of the mouse takes the next god on that side** |
 | Sekiro, Tsushima | **Every key can be changed**, before or during a fight, three to an action. Prompts and lessons use your keys |

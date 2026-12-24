@@ -17,7 +17,9 @@ Second round of research, December 2026. The first round is in [GAME_DESIGN.md, 
 > | Raising Aegis 15 frames after a Heavy begins | too late | works against all four |
 > | Random against random, longest helpless stretch | 4.1 s | 5.1 s |
 >
-> The last line got worse and needs watching. Only holding Smite still wins 2%. Still missing: Sparks and Ascension, an arena that takes part, and playing from separate homes.
+> Since block and grab went in: only Light wins 55% against Normal, only Heavy 32%, random against random is helpless for 5.0 s at worst. Somebody who only blocks wins 0% against Normal, and somebody who only grabs wins 0%.
+>
+> The helpless line got worse and needs watching. Only holding Smite still wins 2%. Still missing: Sparks and Ascension, an arena that takes part, and playing from separate homes.
 
 ## The short answer
 

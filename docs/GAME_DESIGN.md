@@ -83,10 +83,11 @@ The same for every god. *(Built)*
 | Heavy (hold for a **Smite**) | Y | Right click or K | Num 2 |
 | Jump, double jump | A | Space | Num 0 |
 | Dash. **While being hit: Blink** | B | Shift or L | Num 3 |
-| Aegis (parry) | LB | Both clicks together, F or H | Num Enter |
+| **Block** (hold). Pressed just in time: **Aegis**, a parry | LB | Both clicks together, F or H | Num Enter |
+| **Grab**, or break out of one | LT | C, N or middle click | Num 9 |
 | Miracle 1, 2, 3 | RB + X, Y, B | Q, E, R or U, I, O | Num 4, 5, 6 |
 | Wrath (ultimate) | RT | V or P | Num 8 |
-| Change target | LT | Middle click, Tab, or flick the mouse | Num 7 |
+| Change target | Right stick | Tab, wheel, or flick the mouse | Num 7 |
 
 Every key can be changed on the first screen or while paused. Where these come from: [CONTROLS.md](CONTROLS.md).
 
@@ -100,7 +101,7 @@ No motion inputs, no command lists and **no camera you have to steer**: it frame
 
 1. Keep tapping Light. Every god has its own string: Hastur three long lashes, Nyarlathotep five quick cuts.
 2. Press Heavy after any Light that lands. It launches them. Press Jump to follow, and keep tapping Light to slam them down.
-3. Hold Heavy to break someone who keeps parrying.
+3. Hold Block when they come at you. If *they* keep blocking, Grab.
 4. Dash through attacks. If you are already being hit, the same button gets you out.
 5. When the white bar is full, press Wrath.
 
@@ -113,7 +114,9 @@ No motion inputs, no command lists and **no camera you have to steer**: it frame
 | **Dash out of a blow that landed** | Spend Divinity to go on. Each god's dash makes it a different trick |
 | **Your god's own rule** | See the test roster in [section 7](#7-the-gods) |
 | **Reading a Blink** | The gold flicker shows where they will appear. Be ready and it costs them half their bar for nothing |
-| **Smite as a read** | Beats Aegis. The charge shrugs off one Light, not two |
+| **Breaking a grab** | Press Grab in the first 18 frames of being held and nobody is hurt |
+| **Grab out of a string** | A blow they block can be followed by a grab at once. They have to guess |
+| **Smite as a read** | Beats a block and an Aegis. The charge shrugs off one Light, not two |
 | **Walls** | A flying god who hits the edge bounces back for 30 more damage and another follow-up |
 | **Variety** | A move that is not among your last three earns double Worship |
 | **Spending** | Dash, Blink and Miracles share one bar. Every Miracle is an escape you no longer have |
@@ -122,11 +125,29 @@ No motion inputs, no command lists and **no camera you have to steer**: it frame
 
 | This | beats | because |
 |---|---|---|
-| **Light** | Smite | it is faster, and the second one interrupts the charge |
-| **Smite** | Aegis | it breaks the parry and staggers |
-| **Aegis** | Light, Heavy, Miracles | the attacker is staggered and wide open |
+| **Attack** | Grab | every Light is quicker than every grab |
+| **Grab** | Block | hands go round it, and round an Aegis too |
+| **Block** | Attack | no harm done, only Divinity spent |
 
-Nothing stops a Wrath except not being there. There is no held block.
+Two finer edges on top of it. **Smite** breaks a block or an Aegis from further away than a grab, but two Lights stop the charge. **Aegis** is the first 13 frames of a block: the attacker is staggered and wide open, and you get Divinity back instead of paying it.
+
+Nothing stops a Wrath except not being there.
+
+### Block *(built)*
+
+- Hold it and nothing but a grab, a Smite or a Wrath gets through, from any side. You can still walk, slowly.
+- Every blow held off costs Divinity (.21 for a point of damage) and the bar barely refills meanwhile. At nothing the block breaks and you stagger. A beginner is safe for a while, and nobody can hide in it.
+
+### Four grabs *(built)*
+
+A miss leaves the hands empty for about half a second. Nobody in the air, already hit or within a second of getting up can be grabbed, so nobody is thrown twice in a row.
+
+| God | Grab | What it does | What it feeds |
+|---|---|---|---|
+| Cthulhu | **Down to Him** | The slowest and the strongest. Lifts them to his face, looks, and puts them through the floor | Dread |
+| Nyarlathotep | **Change Partners** | Over his head and out behind him, so the two of you have changed places | A double |
+| Hastur | **Winding Sheet** | The longest reach. Cloth winds round them and flings them across the arena | A letter |
+| Ithaqua | **Up With Me** | The quickest and the weakest. Throws them at the sky and goes after them, ready for an air string | Wind |
 
 ### Moves *(built)*
 
@@ -422,7 +443,7 @@ Your art work for step 4 can start now, alongside steps 2 and 3. Zeus and Anubis
 ## 12. Left out on purpose
 
 - **Story mode.** The game is for playing with friends.
-- **Held block.** See section 2.
+- **A block with no cost, or one that only works facing the enemy.** The first makes hiding the best plan, the second is hard to read with four on the screen. Ours is above, in section 4.
 - **Accounts, ranks, unlocks.** Every god is available from the start.
 - **Items and weapons lying around.** Sparks and throwable rubble do that job with less clutter.
 - **Phones.** Too many buttons, too little graphics power.
