@@ -113,7 +113,7 @@ No motion inputs, no command lists and **no camera you have to steer**: it frame
 | **Aegis on time** (13 frames) | Attacker staggered, 25 Divinity back. Every Heavy glints as it begins and lands 21 or 22 frames in, so a person can react to it. Against Light it is still a guess |
 | **Dash out of a blow that landed** | Spend Divinity to go on. Each god's dash makes it a different trick |
 | **Your god's own rule** | See the test roster in [section 7](#7-the-gods) |
-| **Reading a Blink** | The gold flicker shows where they will appear. Be ready and it costs them half their bar for nothing |
+| **Reading a Blink** | The gold flicker shows where they will appear. Be ready and it costs them most of their bar for nothing |
 | **Breaking a grab** | Press Grab in the first 18 frames of being held and nobody is hurt |
 | **Grab out of a string** | A blow they block can be followed by a grab at once. They have to guess |
 | **Smite as a read** | Beats a block and an Aegis. The charge shrugs off one Light, not two |
@@ -127,16 +127,39 @@ No motion inputs, no command lists and **no camera you have to steer**: it frame
 |---|---|---|
 | **Attack** | Grab | every Light is quicker than every grab |
 | **Grab** | Block | hands go round it, and round an Aegis too |
-| **Block** | Attack | no harm done, only Divinity spent |
+| **Block** | Attack | no harm done, and it is free |
 
-Two finer edges on top of it. **Smite** breaks a block or an Aegis from further away than a grab, but two Lights stop the charge. **Aegis** is the first 13 frames of a block: the attacker is staggered and wide open, and you get Divinity back instead of paying it.
+Two finer edges on top of it. **Smite** breaks a block or an Aegis from further away than a grab, but two Lights stop the charge. **Aegis** is the first 13 frames of a block: the attacker is staggered and wide open, and you gain Divinity.
 
 Nothing stops a Wrath except not being there.
 
 ### Block *(built)*
 
-- Hold it and nothing but a grab, a Smite or a Wrath gets through, from any side. You can still walk, slowly.
-- Every blow held off costs Divinity (.21 for a point of damage) and the bar barely refills meanwhile. At nothing the block breaks and you stagger. A beginner is safe for a while, and nobody can hide in it.
+- Blocking is free. Hold it and nothing but a grab, a charged Heavy, a Super and a few specials gets through, from any side. You can still walk, slowly.
+- It never wears out. The answer to somebody who only blocks is the grab. In `npm run beginner`, a player who mostly blocks still loses to everybody.
+- The yellow bar pays for specials, dashes and the escape (60).
+
+### Combos *(built)*
+
+Every combo has the same shape, so it can be learned once: **start, launch, air string, slam, bounce, ending.**
+
+| Part | How | Limit |
+|---|---|---|
+| Start | Lights, a Heavy, a throw, a special, a charged Heavy | |
+| Launch | Heavy after a Light that landed | Once. A second one knocks them away, which makes it an ending |
+| Air string | Jump, Lights | The last one slams them down |
+| Slam | They bounce off the floor and stay helpless for a moment | Once in a combo |
+| Ending | Lights, Heavy, a special, the Super, or a dash to keep going | Each blow after the slam holds them 16% less than the one before |
+
+What keeps it fair for the one being hit: every blow does 8% less than the one before (down to 20%), a big move used twice in one combo holds for 40% as long and does 60% of the damage, nobody is kept longer than about 2.3 seconds of movement, and the escape is there from the first blow. The best trials take under half a life. In computer fights the share of time a player is helpless went from 27 to 30%.
+
+Where it comes from: Tekken 8 allows one [tornado](https://www.hotspawn.com/fgc/guides/tekken-8-beginner-series-how-to-juggle-combo) that keeps a juggle going before an ender; Killer Instinct's designer says long combos are a problem [when there is no way out](https://www.gamespot.com/features/fighting-games-symposium-2013-6411216/); 2XKO's director calls long stretches without control [undesirable](https://dashfight.com/news/2-xko-director-addresses-combo-lengths-and-touch-of-death-philosophy-6258). (Read as search excerpts, not in full.)
+
+**Combo trials:** ten for each god in `src/sim/trials.ts`. A test plays all 100 against all ten gods, also with every press three frames late.
+
+### What players read
+
+No lore and no invented words on screen. Code names stay as they are: Divinity is shown as Energy, a Miracle as a special, Wrath as Super, Aegis as perfect block, Smite as charged Heavy, Blink as escape, War as Brawl. What a move does is `does` in `data.ts`.
 
 ### Ten grabs *(built)*
 
@@ -170,13 +193,13 @@ No two gods share a blow. Startup in frames.
 | Dash | Sinks, comes up under you hitting | Gone, and there | Long and low | Fast. Two free in the air |
 | Jumps | 2 | 2 | 2, and floats | 3 |
 
-Health is 1000. Each further blow in a combo loses 5% (never below 35%), so a launch and full air string does 130 to 330. After about 2.2 seconds in one combo (3.2 inside a Wrath) you burst free, with a second of safety.
+Health is 1000. A launch and full air string does 110 to 330. After about 2.3 seconds in one combo (3.7 inside a Wrath) you burst free, with a second of safety.
 
 ### Two bars
 
 | Bar | Used for | Comes back by |
 |---|---|---|
-| **Divinity** (0 to 100) | Dash 25 (Cthulhu 30), Blink 50, Miracles 30 to 50 | By itself, 5 s from empty |
+| **Divinity** (0 to 100) | Dash 25 (Cthulhu 30), Blink 60, Miracles 30 to 50 | By itself, 5 s from empty |
 | **Worship** (0 to 100) | Wrath | Hits, being hurt, parries, perfect dashes. **Never by itself** |
 
 **What was simplified from the first draft:** Blink no longer has its own charges. The fourth Light no longer changes with the stick. Heavy after a hit is always the launcher. Worship looks at your last three moves instead of six. The camera stick is gone. You hit who you point at.
