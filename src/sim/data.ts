@@ -1,11 +1,13 @@
 // Every number of the fight. Distances in units (a god is about 2 tall, the arena 30 across), times in frames (60 a second).
 export const RULES = {
   hp: 1000, arena: 15, body: .55, run: 7.2, gravity: 30, jump: 11, jump2: 10.5, /** How much faster things come down than they went up: somebody who jumped, somebody who was hit. */ fall: [1.25, 1.35], /** What a blow's push keeps of itself each frame. */ skid: .82, /** Extra frames of pain for being caught swinging. */ counter: 5,
-  divinity: 100, regen: 100 / 300, dash: 25, blink: 50, parryPays: 25,
+  divinity: 100, regen: 100 / 300, dash: 25, /** The escape out of a combo. Blocking is free, so this is what a full bar is kept for. */ blink: 60, parryPays: 25,
   dashFrames: 20, dashSafe: 12, dashSpeed: 19, perfect: 7,
   aegisFrom: 0, aegisFor: 13, aegisTotal: 34, stagger: 48,
-  /** Block: Divinity for a point of damage held off, how much of the usual comes back meanwhile, how fast you walk, and the least time it stays up. */
-  guardCost: .21, guardRegen: .2, guardWalk: .38, guardLeast: 8,
+  /** Block: free. How fast you walk, and the least time it stays up. */
+  guardWalk: .38, guardLeast: 8,
+  /** One combo holds one launch and one slam that bounces. slam: how fast they come back up, and frames they stay helpless. spent: what a second launch keeps of its height, and how far it throws them instead. */
+  slam: 11.5, slamStun: 46, spentLift: 7.5, spentKb: 13, /** After the slam each blow holds this much less than the one before. */ tire: .16, /** A Heavy, a dive or a Miracle used twice in one combo: how long it still holds, and what it still does. */ stale: .4, staleDmg: .6,
   /** Frames to break out of a grab by grabbing back. */
   tech: 18,
   /** Frames after getting up in which nobody can take hold of you again. */
@@ -20,7 +22,8 @@ export const RULES = {
   /** Ithaqua: how much each blow in the air adds to the next, and frames on the ground before the wind drops. */
   gale: .04, galeDrop: 45,
   /** Frames a god can be kept in one combo before they burst free, and how long nobody can touch them after. */
-  leash: 130, /** The same inside a Wrath. */ leashWrath: 190, burstSafe: 60,
+  /** Each blow of a combo does this much less than the one before, down to the least. */ lessDmg: .08, leastDmg: .2,
+  leash: 140, /** The same inside a Wrath. */ leashWrath: 220, burstSafe: 60,
   /** Zeus: charges on one enemy, how long they last, what each is worth, how far it jumps. */ static: { max: 3, last: 420, dmg: 15, jump: 5.5, share: .7 },
   /** Poseidon: how long water lies, how much of it, and what standing in it gives him. */ tide: { max: 7, run: 1.32, reach: 1.16, force: 1.1 },
   /** Mars: how many follow him, what each adds to a heavy, how far in front they strike, what one saves him. */ legion: { max: 12, dmg: 4.2, f: 2.3, r: 1.5, shield: .62, cost: 2 },
