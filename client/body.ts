@@ -6,7 +6,7 @@ import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { blobs, loader } from './gltf';
 import { noise } from './vfx';
 import { HANDS, type P } from './poses';
-import { dots, hide, Skin as Spots, skinned, type Hide } from './hull'; import { frame, sample, motion, type Worn } from './motion'; import { Settle, type Item } from './settle';
+import { dots, hide, Skin as Spots, skinned, type Hide } from './hull'; import { frame, sample, motion, type Worn } from './motion'; import { Settle, type Item } from './settle'; import { fits } from './fits';
 
 /** What a god carries. joint: where it hangs. turn: degrees about the model's own axes, from upright. at: how far from the wrist to the knuckles, then forward out of the palm. */
 interface Held { file: string; joint: string; turn?: [number, number, number]; at?: [number, number]; grip?: boolean; size?: number; /** In the fist: spun about its own shaft, half as thick as this, leaning this far across the palm. */ spin?: number; thick?: number; lean?: number; /** Held by a bar behind it: it faces where the chest does, not where the forearm points. */ shield?: boolean; /** Floats there and turns, this many radians a second, faster in a rage. */ wheel?: number }
@@ -16,13 +16,13 @@ const HELD: Record<string, Held[]> = {
   Mars: [shaft('Mars-weapon'), { file: 'Mars-shield', joint: 'L_Hand', turn: [0, 0, 0], shield: true, size: .9 }],
   Sekhmet: [{ file: 'Sekhmet-claw', joint: 'R_Hand', turn: [0, 0, 152], at: [.2, 0], grip: true }, { file: 'Sekhmet-claw', joint: 'L_Hand', turn: [0, 0, -152], at: [.2, 0], grip: true }, { file: 'Sekhmet-ring', joint: 'Spine02', turn: [0, 0, 0], at: [.55, -.17], size: .92, wheel: .55 }],
 };
-export interface Asset { name: string; scene: THREE.Group; held?: { spec: Held; mesh: THREE.Mesh }[]; clips: THREE.AnimationClip[]; rest: Map<string, THREE.Quaternion>; at: Map<string, THREE.Vector3>; /** Each bone's own turn at rest. */ own: Map<string, THREE.Quaternion>; hide: Hide }
+export interface Asset { /** How finely what is held is sampled: fit.ts wants it finer. */ fine?: number; name: string; scene: THREE.Group; held?: { spec: Held; mesh: THREE.Mesh }[]; clips: THREE.AnimationClip[]; rest: Map<string, THREE.Quaternion>; at: Map<string, THREE.Vector3>; /** Each bone's own turn at rest. */ own: Map<string, THREE.Quaternion>; hide: Hide }
 const ready = new Map<string, Promise<Asset>>();
 /** Loads a god once. */
 export function load(name: string, idleSpeed = 4): Promise<Asset> {
   let p = ready.get(name); if (p) return p;
   const body = blobs.then(() => loader.loadAsync(`./models/${name}.glb`)), arms = blobs.then(() => Promise.all((HELD[name] ?? []).map((spec) => loader.loadAsync(`./models/${spec.file}.glb`).then((g) => { let mesh!: THREE.Mesh; g.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) mesh = o as THREE.Mesh; }); if (spec.wheel) mesh.geometry.translate(0, -.2433, 0); if (!spec.turn) { const p = mesh.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const k = Math.min(1, Math.max(0, (Math.abs(p.getY(i)) - .07) / .12)), w = .62 + .38 * k * k * (3 - 2 * k); p.setX(i, p.getX(i) * w); p.setZ(i, p.getZ(i) * w); } /* slimmer where the hand closes round it */ } return { spec, mesh }; }))));
-  p = Promise.all([body, arms, motion]).then(([g, held]) => {
+  p = Promise.all([body, arms, motion, fits]).then(([g, held]) => {
     const r = clone(g.scene), idle = g.animations.find((c) => c.name === 'Idle'), rest = new Map<string, THREE.Quaternion>(), at = new Map<string, THREE.Vector3>(), own = new Map<string, THREE.Quaternion>(); if (idle) { const m = new THREE.AnimationMixer(r); m.clipAction(idle).play(); m.setTime(0); }
     r.updateMatrixWorld(true); r.traverse((o) => { if ((o as THREE.Bone).isBone && o.parent) { rest.set(o.name, o.parent.getWorldQuaternion(new THREE.Quaternion())); at.set(o.name, o.getWorldPosition(new THREE.Vector3())); own.set(o.name, o.getWorldQuaternion(new THREE.Quaternion())); } });
     void idleSpeed; return { name, scene: g.scene, held, clips: g.animations, rest, at, own, hide: hide(g.scene) };
@@ -91,7 +91,7 @@ interface Palm { d: THREE.Vector3; n: THREE.Vector3; a: THREE.Vector3; fan: numb
 const LEGS = ['L', 'R'] as const;
 export class Body {
   private grip = new Set<string>(); private palms = new Map<string, Palm>(); private arms: { o: THREE.Object3D; spec: Held; at: THREE.Vector3; q: THREE.Quaternion; p?: Palm; s: string }[] = []; root = new THREE.Group(); private model: THREE.Object3D; private mixer: THREE.AnimationMixer; private idle?: THREE.AnimationAction; private bones = new Map<string, THREE.Object3D>(); private drags: Drag[] = [];
-  private base = new Map<THREE.Object3D, THREE.Quaternion>(); private hip?: THREE.Object3D; private hipAt = new THREE.Vector3(); private state = new Map<string, { x: number[]; v: number[] }>(); private owed = 0; private high = 0; private wheel = 0; readonly legs: boolean; private chase = new Map<string, { q: THREE.Quaternion; v: THREE.Vector3 }>(); private k = { arms: 0, legs: 0, trunk: 0, aim: 0, two: 0 }; private fa = frame(); private fb = frame(); private worn = false; private settle: Settle; private leg = .45; /** For measuring: leaves things where the pose puts them. */ raw = false;
+  private base = new Map<THREE.Object3D, THREE.Quaternion>(); private hip?: THREE.Object3D; private hipAt = new THREE.Vector3(); private state = new Map<string, { x: number[]; v: number[] }>(); private owed = 0; private high = 0; private wheel = 0; readonly legs: boolean; private chase = new Map<string, { q: THREE.Quaternion; v: THREE.Vector3 }>(); private k = { arms: 0, legs: 0, trunk: 0, aim: 0, two: 0 }; private fa = frame(); private fb = frame(); private worn = false; readonly settle: Settle; private leg = .45; /** For measuring: leaves things where the pose puts them. */ raw = false;
   skin: Skin;
   constructor(private a: Asset, readonly tall: number, color: string) {
     this.model = clone(a.scene); this.model.scale.setScalar(tall); this.root.add(this.model); const c = new THREE.Color(color);
@@ -109,7 +109,7 @@ export class Body {
       else { turn.setFromEuler(e.set(...((spec.turn ?? [0, 0, 0]).map((v) => v * D) as [number, number, number]), 'ZYX')); if (next) at.copy(next.position).multiplyScalar((spec.at ?? [.5, 0])[0]); at.z += (spec.at ?? [.5, 0])[1]; }
       o.quaternion.copy(turn); o.position.copy(at); o.scale.setScalar(spec.size ?? 1); b.add(o); this.arms.push({ o, spec, at, q: turn, p: palm, s: side }); if (spec.grip) this.grip.add(side); }
     this.mixer = new THREE.AnimationMixer(this.model); const idle = a.clips.find((x) => x.name === 'Idle'); if (idle) { this.idle = this.mixer.clipAction(idle); this.idle.play(); this.idle.timeScale = .25; this.idle.time = Math.random() * idle.duration; } this.hip = this.bones.get('Hip'); this.legs = this.bones.has('L_Thigh'); if (this.legs) this.leg = a.at.get('Hip')!.y - a.at.get('L_Foot')!.y;
-    this.settle = new Settle(this.bones, new Spots(a.hide, skinned(this.model)!.skeleton), this.arms.filter((h) => !h.spec.wheel).map((h): Item => { const g = (h.o as THREE.Mesh).geometry; g.computeBoundingBox(); const bb = g.boundingBox!, pts = dots(g); return { o: h.o, side: h.s as 'L' | 'R', pts, half: bb.getSize(new THREE.Vector3()).multiplyScalar(.5), mid: bb.getCenter(new THREE.Vector3()), shield: !!h.spec.shield, cuff: !!h.spec.turn && !!h.spec.grip, at: h.spec.shield ? new THREE.Vector3(0, 0, bb.min.z - .035) : new THREE.Vector3(), pos: new THREE.Vector3(), q: new THREE.Quaternion(), size: 1, reach: Math.max(...pts.map((p) => p.length())) }; }), this.legs);
+    this.settle = new Settle(this.bones, new Spots(a.hide, skinned(this.model)!.skeleton), this.arms.filter((h) => !h.spec.wheel).map((h): Item => { const g = (h.o as THREE.Mesh).geometry; g.computeBoundingBox(); const bb = g.boundingBox!, pts = dots(g, a.fine); return { o: h.o, side: h.s as 'L' | 'R', pts, half: bb.getSize(new THREE.Vector3()).multiplyScalar(.5), mid: bb.getCenter(new THREE.Vector3()), shield: !!h.spec.shield, cuff: !!h.spec.turn && !!h.spec.grip, at: h.spec.shield ? new THREE.Vector3(0, 0, bb.min.z - .035) : new THREE.Vector3(), pos: new THREE.Vector3(), q: new THREE.Quaternion(), size: 1, reach: Math.max(...pts.map((p) => p.length())) }; }), this.legs);
   }
   /** For pictures: lets the cloth see a frame that was not drawn. */
   follow() { this.root.updateMatrixWorld(true); this.model.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) (o as THREE.SkinnedMesh).skeleton.update(); }); }
@@ -150,7 +150,7 @@ export class Body {
     M.quaternion.setFromEuler(e.set(r[0] * D, r[1] * D, r[2] * D, 'YXZ')); const c = new THREE.Vector3(0, .5 * T, 0), c2 = c.clone().applyQuaternion(M.quaternion); M.position.set(mv[1] * T, 0, mv[0] * T).add(c).sub(c2); M.position.y += (p.up ?? 0) * T; M.scale.set(T / Math.sqrt(sq), T * sq, T / Math.sqrt(sq));
     const drop = mv[2]; if (this.hip?.parent) { const up = this.a.rest.get('Hip'); if (up) this.hip.position.add(c.set(0, drop, 0).applyQuaternion(down.copy(up).invert())); }
     this.root.updateMatrixWorld(true); const M_ = p.motion; this.wear(M_, dt); const k_ = this.k.legs, pl = (M_?.air ? 0 : k_) + (1 - k_) * (p.plant ?? 1); if (this.legs && pl > .01) this.plant(p, dt, pl); this.hold(p, dt);
-    if (!this.raw) this.settle.tick(T, (p.up ?? 0) < -.02 || p.pitch ? null : this.root.position.y, this.root.quaternion, (i, back) => this.seat(i, back), () => this.second()); else for (const i of this.settle.items) if (i.shield) { this.seat(i, false); this.put(i); }
+    this.settle.lead(p.fit, dt); if (!this.raw) this.settle.tick(T, (p.up ?? 0) < -.02 || p.pitch ? null : this.root.position.y, this.root.quaternion, (i, back) => this.seat(i, back), () => this.second()); else for (const i of this.settle.items) if (i.shield) { this.seat(i, false); this.put(i); }
     const high = p.up ?? 0; if (Math.abs(high - this.high) > .7) for (const d of this.drags) d.reset(); this.high = high; /* put somewhere else, not moved there: cloth must not stretch across the gap */ for (const d of this.drags) d.tick(dt, 21, .34);
   }
   /** Feet stay where they were put while the hips move: two bones bent to reach a spot on the ground. */

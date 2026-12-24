@@ -61,6 +61,8 @@ type Loop = NonNullable<Kit['run']>;
 const from = (w: Loop, f: number): Worn => { const o = w[3] ?? {}; return { a: { c: w[0], f, flip: o.flip, yaw: o.yaw }, arms: o.arms, trunk: o.trunk, legs: o.legs, low: o.low, aim: o.rest, two: o.two }; };
 /** Two at once: standing into running. */
 function both(a: Worn, b: Worn, u: number): Worn { if (u < .02) return a; if (u > .98) return b; const v = (x?: number, y?: number, d = 1) => (x ?? d) + ((y ?? d) - (x ?? d)) * u; return { ...b, a: a.a, b: b.a, u, arms: v(a.arms, b.arms), legs: v(a.legs, b.legs), trunk: v(a.trunk, b.trunk), low: v(a.low, b.low, 0), aim: a.aim && b.aim ? mix(a.aim, b.aim, u) : u > .5 ? b.aim : a.aim, loose: false, two: u > .5 ? b.two : a.two }; }
+/** How long standing still takes to come round again, in frames. */
+export const still = (g: GodId) => { const i = KITS[g].idle; return Math.round(4 * max(8, (i[2] - i[1]) * 1.4)); };
 const stand = (g: GodId, t: number) => { const i = KITS[g].idle; return from(i, sway(i[1], i[2], t, 1.4)); };
 /** Taken on the head, on the body, from the side. */
 const HURT: [string, number, number][] = [['m_hit_reaction', 9, 27], ['m_face_punch_reaction', 22, 46], ['m_face_punch_reaction_2', 26, 50]];
