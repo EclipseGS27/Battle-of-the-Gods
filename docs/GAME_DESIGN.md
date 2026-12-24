@@ -2,6 +2,8 @@
 
 Arena fighter for 2 to 4 friends. Greek, Roman and Egyptian gods. Runs in the browser, so joining a match means opening a link.
 
+**Who it is for:** you and your friends, most of whom have never played a fighting game. It has to look and feel amazing in the first five minutes, and still have something left to learn months later. What that means for the game is in [RESEARCH.md](RESEARCH.md).
+
 Art direction, asset list and ChatGPT prompts are in [ART_ASSETS.md](ART_ASSETS.md).
 
 **Where it stands:** the first playable fight exists, with four Great Old Ones from Elder Front as test fighters. See [section 11](#11-build-order) for what is in and what is not. Numbers marked *built* are the ones in `src/sim/data.ts`; the rest are starting values. No human playtest yet, only computers fighting each other.
@@ -81,12 +83,14 @@ The same for every god. *(Built)*
 | Heavy (hold for a **Smite**) | Y | Right click or K | Num 2 |
 | Jump, double jump | A | Space | Num 0 |
 | Dash. **While being hit: Blink** | B | Shift or L | Num 3 |
-| Aegis (parry) | LB | F | Num Enter |
-| Miracle 1, 2, 3 | RB + X, Y, B | Q, E, R | Num 4, 5, 6 |
-| Wrath (ultimate) | RT | V | Num 8 |
-| Change target | LT | Tab | Num 7 |
+| Aegis (parry) | LB | Both clicks together, F or H | Num Enter |
+| Miracle 1, 2, 3 | RB + X, Y, B | Q, E, R or U, I, O | Num 4, 5, 6 |
+| Wrath (ultimate) | RT | V or P | Num 8 |
+| Change target | LT | Middle click, Tab, or flick the mouse | Num 7 |
 
-No motion inputs, no command lists and **no camera to steer**: it frames the fight by itself. A button pressed up to 10 frames early still counts.
+Every key can be changed on the first screen or while paused. Where these come from: [CONTROLS.md](CONTROLS.md).
+
+No motion inputs, no command lists and **no camera you have to steer**: it frames the fight by itself, and the mouse can look round. A button pressed up to 10 frames early still counts.
 
 ## 4. Combat
 
@@ -94,8 +98,8 @@ No motion inputs, no command lists and **no camera to steer**: it frames the fig
 
 ### Learn it in a minute
 
-1. Press Light four times. The last blow sends them flying.
-2. Press Heavy after any blow that lands. It launches them. Press Jump to follow, and Light three times to slam them down.
+1. Keep tapping Light. Every god has its own string: Hastur three long lashes, Nyarlathotep five quick cuts.
+2. Press Heavy after any Light that lands. It launches them. Press Jump to follow, and keep tapping Light to slam them down.
 3. Hold Heavy to break someone who keeps parrying.
 4. Dash through attacks. If you are already being hit, the same button gets you out.
 5. When the white bar is full, press Wrath.
@@ -105,9 +109,11 @@ No motion inputs, no command lists and **no camera to steer**: it frames the fig
 | Skill | What a good player gets |
 |---|---|
 | **Perfect dash** (in the first 7 frames) | The dash is free and earns Worship |
-| **Aegis on time** (10 frames) | Attacker staggered, 25 Divinity back |
+| **Aegis on time** (13 frames) | Attacker staggered, 25 Divinity back. Every Heavy glints as it begins and lands 21 or 22 frames in, so a person can react to it. Against Light it is still a guess |
+| **Dash out of a blow that landed** | Spend Divinity to go on. Each god's dash makes it a different trick |
+| **Your god's own rule** | See the test roster in [section 7](#7-the-gods) |
 | **Reading a Blink** | The gold flicker shows where they will appear. Be ready and it costs them half their bar for nothing |
-| **Smite as a read** | Beats Aegis, loses to a quick Light |
+| **Smite as a read** | Beats Aegis. The charge shrugs off one Light, not two |
 | **Walls** | A flying god who hits the edge bounces back for 30 more damage and another follow-up |
 | **Variety** | A move that is not among your last three earns double Worship |
 | **Spending** | Dash, Blink and Miracles share one bar. Every Miracle is an escape you no longer have |
@@ -116,41 +122,41 @@ No motion inputs, no command lists and **no camera to steer**: it frames the fig
 
 | This | beats | because |
 |---|---|---|
-| **Light** | Smite | it is faster and interrupts the charge |
+| **Light** | Smite | it is faster, and the second one interrupts the charge |
 | **Smite** | Aegis | it breaks the parry and staggers |
 | **Aegis** | Light, Heavy, Miracles | the attacker is staggered and wide open |
 
 Nothing stops a Wrath except not being there. There is no held block.
 
-### Moves *(built; damage before each god's own force)*
+### Moves *(built)*
 
-| Move | Startup | Damage | Notes |
-|---|---|---|---|
-| Light x4 | 7, 7, 8, 13 | 30, 30, 36, 52 | The fourth knocks away |
-| Heavy | 14 | 60 | |
-| Launcher (Heavy after a hit) | 9 | 45 | Jump follows it up |
-| Air Light x3 | 6, 6, 9 | 28, 28, 55 | The third spikes down |
-| Smite (Heavy held 30 frames) | 6 after release | 110 | Breaks Aegis |
-| Dive (Heavy in the air) | 8 | 60 | |
-| Dash | | | 12 frames untouchable, 25 Divinity |
-| Aegis | 3 | | 10 frames active, 34 in all |
-| Miracles | 10 to 40 | 40 to 110 | 30 to 50 Divinity. Three each |
-| Wrath | 48 frames of Omen | about 300 | A full Worship bar |
+No two gods share a blow. Startup in frames.
 
-Health is 1000. Each further blow in a combo loses 5% (never below 35%), so a full combo does 170 to 230. After 2.5 seconds in one combo you burst free, with a second of safety.
+| | Cthulhu | Nyarlathotep | Hastur | Ithaqua |
+|---|---|---|---|---|
+| Light string | 3 huge blows | 5 quick cuts, the 4th from behind | 3 lashes with a long reach | 3, the last one lifts and he follows |
+| First Light | 12 | 5 | 9 | 6 |
+| Heavy | 22, Lights do not stop it | 21, can be called off with Dash | 21, the longest reach in the game | 21, rushes in |
+| Smite | Sends a wave along the floor | Calls every double | Leaves a Yellow Sign | Knocks furthest |
+| Air string | 2, heavy | 3 | 2, long | 4 |
+| Heavy in the air | Crashes down | Dive | Dive | Bounces back up off them |
+| Dash | Sinks, comes up under you hitting | Gone, and there | Long and low | Fast. Two free in the air |
+| Jumps | 2 | 2 | 2, and floats | 3 |
+
+Health is 1000. Each further blow in a combo loses 5% (never below 35%), so a launch and full air string does 130 to 330. After about 2.2 seconds in one combo (3.2 inside a Wrath) you burst free, with a second of safety.
 
 ### Two bars
 
 | Bar | Used for | Comes back by |
 |---|---|---|
-| **Divinity** (0 to 100) | Dash 25, Blink 50, Miracles 30 to 50 | By itself, 5 s from empty |
-| **Worship** (0 to 100) | Wrath | Hits, parries, perfect dashes. **Never by itself** |
+| **Divinity** (0 to 100) | Dash 25 (Cthulhu 30), Blink 50, Miracles 30 to 50 | By itself, 5 s from empty |
+| **Worship** (0 to 100) | Wrath | Hits, being hurt, parries, perfect dashes. **Never by itself** |
 
 **What was simplified from the first draft:** Blink no longer has its own charges. The fourth Light no longer changes with the stick. Heavy after a hit is always the launcher. Worship looks at your last three moves instead of six. The camera stick is gone. You hit who you point at.
 
 ### Worship
 
-- Every hit earns it, and one of your last three moves earns half.
+- Every hit earns it, and one of your last three moves earns half. Being hurt earns it too, a little slower. *(Built)*
 - The lanterns on the horizon take the colours of the gods in proportion to the Worship they hold. *(Built)*
 - Later: extra for a kill in the air, for two gods at once, for throwing someone through a monument.
 
@@ -175,7 +181,7 @@ A long cutscene stops the game for the two people who are not in it, and gets ol
 
 | Problem | Our answer |
 |---|---|
-| Stuck in a combo forever because two people take turns | **Hitstun budget.** After 2.5 s of being hit without a break, from any number of attackers, you burst free with a shockwave and 1 s of protection *(built)* |
+| Stuck in a combo forever because two people take turns | **Hitstun budget.** After about 2.2 s of being hit without a break, from any number of attackers, you burst free with a shockwave and 1 s of protection *(built)* |
 | Three against one | Being hit by two different gods within 3 s refills your Divinity twice as fast *(later)* |
 | The best player always wins | **Hubris.** The leader wears a crown everyone can see and is worth 2 Souls instead of 1 |
 | Hiding while others fight | Nothing fills up passively. Sparks fall in the open, and the arena shrinks near the end |
@@ -211,14 +217,16 @@ Roman gods are easy to turn into copies of Greek ones, so the Roman side leads w
 
 Models from Elder Front, already rigged. They let us test the fight before any new art exists, and can stay as guest fighters.
 
-| God | Plays like | Miracles | Wrath | Wins against the others* |
+| God | Plays like | The rule nobody else has | Computers* | Beginners** |
 |---|---|---|---|---|
-| **Cthulhu**, green | Slow, huge, long reach. The easy one | The Deep Rises (a wave), Grasp of R'lyeh (holds you), Bad Dreams (a blast all round) | R'lyeh Rises: stones, then the sea | 51% |
-| **Nyarlathotep**, indigo and red | Quick trickster. The hard one | The Red Tongue (drags you in), A Thousand Masks (appears behind you), Hole in the World | The Court of Azathoth: everything is pulled in | 52% |
-| **Hastur**, yellow | Fights from afar, owns the ground | Tatters of the King (a fan of rags), The Yellow Sign (a trap), Mists of Hali | Carcosa Comes: nine falling stars | 47% |
-| **Ithaqua**, ice blue | Fast, at home in the air | White Silence (a gale), Taken Up (carries you off), Footfall | The Long Cold: three storms that hunt | 51% |
+| **Cthulhu**, green. Easy | A wall that walks at you | **Dread.** Blows taken and landed fill it. Full, he wakes for 7 s: larger, and Lights do not stop him | 48% | 65% |
+| **Nyarlathotep**, indigo and red. Middle | A liar who is never alone | **Doubles.** Each Miracle hides one, up to three. The next big blow calls it, and it strikes from another side | 52% | 53% |
+| **Hastur**, yellow. Easy | Keeps you at arm's length | **The Name.** Each blow writes a letter over you. At the sixth it is spoken: a heavy blow, and every Sign goes off. Letters fade if he leaves you alone | 49% | 67% |
+| **Ithaqua**, ice blue. Hard | Picks you up and does not come down | **Never Land.** Each blow in the air makes the next harder. At five, the slam brings ice up. Touching the ground loses it | 51% | 31% |
 
-*Computer against computer, all pairings, `npm run balance`. It shows nobody is broken, not who is best in human hands.
+*Hard computers, every pairing, 300 duels each. **Both sides pressing at random, 120 duels each. Neither says who is best in human hands.
+
+Each rule shows on the body as well as beside the health bar: he grows, masks circle him, letters hang over the victim, wind winds round him. Miracles and Wraths are as before.
 
 Not ready yet: **Shub-Niggurath** (her model has no arms to fight with, so she needs her own way of moving). **Tsathoggua, Rhan-Tegoth and Yog-Sothoth** are in the Cthulhu Wars project and could follow.
 
@@ -402,7 +410,7 @@ Each step ends with something you can play, and a question to answer before goin
 
 | Step | What gets built | Move on when |
 |---|---|---|
-| **1. First fight** *(built, needs people)* | Four Great Old Ones instead of grey capsules. Movement, Light, Heavy, Smite, launcher, air string, dash, Blink, Aegis, Miracles, Wraths, computer opponents at three levels, Duel, War and Practice. Up to four on one machine with gamepads | You keep saying "one more" |
+| **1. First fight** *(built, needs people)* | Four Great Old Ones that each play differently. Entrances, win poses, a finishing shot, a lesson for each god in Practice, prompts in the fight, one tip after it. Movement, Light, Heavy, Smite, launcher, air string, dash, Blink, Aegis, Miracles, Wraths, computer opponents at three levels, Duel, War and Practice. Up to four on one machine with gamepads | You keep saying "one more" |
 | **2. Four players properly** *(War mode works; the rest is to do)* | Hubris, Sparks and Ascension, Twilight, Alliance | Being ganged up on feels exciting instead of unfair |
 | **3. Online** | Rollback, room links. The simulation already repeats exactly, which this needs | A match with a friend in another house feels like the same room |
 | **4. The slice** | **Zeus and Anubis** and the **Giza** arena, finished: models, animation, effects, Wraths, sound | Someone who has never seen it says "what the hell" |

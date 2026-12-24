@@ -122,7 +122,7 @@ export function sky(air: Air, o: { clouds: string; up: string; mid: string; low:
           #endif
           )*smoothstep(.03, .2, n.y);
         #ifdef AURORA
-          { float az = atan(n.z, n.x); for (int i = 0; i < 3; i++) { float f = float(i), x = az*(.55 + .1*f) + f*.37, c = .17 + .09*f + .12*(texture2D(grain, vec2(x*.32, t*.004 + f*.3)).r - .5)*2.; float up = (n.y - c), ray = texture2D(grain, vec2(x*2.6 + t*.006, .2*f + t*.003)).r, fold = smoothstep(.42, .62, texture2D(grain, vec2(x*.5 - t*.004, .7 + f*.2)).r); float b = smoothstep(-.012, .0, up)*exp(-max(0., up)*(7. + 9.*ray))*fold; b = floor(b*5. + .35)/5.; k += mix(vec3(.05, .55, .42), vec3(.32, .16, .62), smoothstep(.02, .2, up))*b*(.55 - .12*f)*(1. - .5*dark); } }
+          { float az = abs(atan(n.z, n.x)); /* mirrored, so that it meets itself behind you */ for (int i = 0; i < 3; i++) { float f = float(i), x = az*(.55 + .1*f) + f*.37, c = .17 + .09*f + .12*(texture2D(grain, vec2(x*.32, t*.004 + f*.3)).r - .5)*2.; float up = (n.y - c), ray = texture2D(grain, vec2(x*2.6 + t*.006, .2*f + t*.003)).r, fold = smoothstep(.42, .62, texture2D(grain, vec2(x*.5 - t*.004, .7 + f*.2)).r); float b = smoothstep(-.012, .0, up)*exp(-max(0., up)*(7. + 9.*ray))*fold; b = floor(b*5. + .35)/5.; k += mix(vec3(.05, .55, .42), vec3(.32, .16, .62), smoothstep(.02, .2, up))*b*(.55 - .12*f)*(1. - .5*dark); } }
         #endif
         float on = smoothstep(size - .0006, size, dot(n, sun)), on2 = smoothstep(size2 - .0004, size2, dot(n, sun2)); 
         vec3 face = disc; 
