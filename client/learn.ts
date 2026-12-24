@@ -1,8 +1,8 @@
 // For somebody who has never played a fighting game: what to press, said at the moment it matters, a first lesson for each god, and one thing to try next time.
 import { GODS, RULES as R, type GodId } from '../src/sim/data';
 import type { Ev, Fight } from '../src/sim/sim';
-export interface Keys { light: string; heavy: string; jump: string; dash: string; aegis: string; m: string[]; wrath: string }
-export const KEYS: Record<'keys' | 'keys2' | 'pad', Keys> = { keys: { light: 'Left click', heavy: 'Right click', jump: 'Space', dash: 'Shift', aegis: 'F', m: ['Q', 'E', 'R'], wrath: 'V' }, keys2: { light: '1', heavy: '2', jump: '0', dash: '3', aegis: 'Enter', m: ['4', '5', '6'], wrath: '8' }, pad: { light: 'X', heavy: 'Y', jump: 'A', dash: 'B', aegis: 'LB', m: ['RB X', 'RB Y', 'RB B'], wrath: 'RT' } };
+import { KEYS, type Keys } from './binds';
+export { KEYS, type Keys };
 type Task = { say: (k: Keys) => string; done: (e: Ev, s: Fight, i: number) => boolean; /** The dummy swings a slow Heavy while this is asked. */ swing?: boolean };
 const hit = (m: string, ent = false) => (e: Ev, _s: Fight, i: number) => e.k === 'hit' && e.a === i && (ent ? e.ent === m : e.m === m && !e.ent), rule = (k: Ev['k']) => (e: Ev, _s: Fight, i: number) => e.k === k && 'i' in e && e.i === i;
 /** Everyone learns these. */

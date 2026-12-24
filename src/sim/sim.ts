@@ -3,8 +3,8 @@
 import { GODS, RULES as R, SHOTS, type Cast, type GodId, type Hit, type Move, type MoveId, type ShotKind } from './data';
 
 export const B = { light: 1, heavy: 2, jump: 4, dash: 8, aegis: 16, m1: 32, m2: 64, m3: 128, wrath: 256, swap: 512 } as const;
-/** x, z: which way in the world, -1 to 1. b: buttons held. */
-export interface Input { x: number; z: number; b: number }
+/** x, z: which way in the world, -1 to 1. b: buttons held. pick: take this god as the target. */
+export interface Input { x: number; z: number; b: number; pick?: number }
 export type Act = 'idle' | 'air' | 'dash' | 'aegis' | 'charge' | 'hurt' | 'fly' | 'down' | 'stagger' | 'blink' | 'dead' | MoveId;
 export interface Fighter {
   i: number; god: GodId; team: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; fx: number; fz: number;
@@ -51,7 +51,7 @@ export class Fight {
     return this.ev;
   }
   /** A press is remembered for 10 frames, so a button pushed a little early still counts. */
-  private listen(f: Fighter, n: Input) { const fresh = n.b & ~f.held; f.held = n.b; if (fresh) { f.buf = fresh; f.bufT = 10; } else if (f.bufT && !--f.bufT) f.buf = 0; }
+  private listen(f: Fighter, n: Input) { const fresh = n.b & ~f.held; f.held = n.b; if (fresh) { f.buf = fresh; f.bufT = 10; } else if (f.bufT && !--f.bufT) f.buf = 0; if (n.pick !== undefined && this.fs[n.pick] && this.foe(f, this.fs[n.pick])) f.target = n.pick; }
   private want(f: Fighter, b: number) { if (!(f.buf & b)) return false; f.buf &= ~b; return true; }
   start(f: Fighter, act: Act) { f.act = act; f.t = 0; f.struck = 0; f.landed = false; f.missed = true; this.ev.push({ k: 'act', i: f.i, act }); }
   private pay(f: Fighter, n: number) { if (f.div < n) { this.say('empty', f); return false; } f.div -= n; return true; }
@@ -71,6 +71,8 @@ export class Fight {
     if (f.act !== 'dead') f.div = Math.min(R.divinity, f.div + R.regen * (f.slow ? .3 : 1));
     if (this.mode === 'practice' && f.act === 'idle') { f.hp = Math.min(R.hp, f.hp + 6); if (f.i === 0) f.worship = Math.min(100, f.worship + .2); }
     this.aim(f, n, !!(f.buf & (B.light | B.heavy | B.m1 | B.m2 | B.m3)));
+    // two fingers never land on the same frame: an attack only just begun still becomes an Aegis
+    if (f.t <= 4 && (f.act === 'l1' || f.act === 'a1' || f.act === 'charge') && this.want(f, B.aegis)) { f.buf = 0; this.look(f); this.start(f, 'aegis'); }
     const m = this.move(f), near = f.y <= 0;
     switch (f.act) {
       case 'idle': case 'air': {

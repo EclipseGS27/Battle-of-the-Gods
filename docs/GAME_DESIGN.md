@@ -83,12 +83,14 @@ The same for every god. *(Built)*
 | Heavy (hold for a **Smite**) | Y | Right click or K | Num 2 |
 | Jump, double jump | A | Space | Num 0 |
 | Dash. **While being hit: Blink** | B | Shift or L | Num 3 |
-| Aegis (parry) | LB | F | Num Enter |
-| Miracle 1, 2, 3 | RB + X, Y, B | Q, E, R | Num 4, 5, 6 |
-| Wrath (ultimate) | RT | V | Num 8 |
-| Change target | LT | Tab | Num 7 |
+| Aegis (parry) | LB | Both clicks together, F or H | Num Enter |
+| Miracle 1, 2, 3 | RB + X, Y, B | Q, E, R or U, I, O | Num 4, 5, 6 |
+| Wrath (ultimate) | RT | V or P | Num 8 |
+| Change target | LT | Middle click, Tab, or flick the mouse | Num 7 |
 
-No motion inputs, no command lists and **no camera to steer**: it frames the fight by itself. A button pressed up to 10 frames early still counts.
+Every key can be changed on the first screen or while paused. Where these come from: [CONTROLS.md](CONTROLS.md).
+
+No motion inputs, no command lists and **no camera you have to steer**: it frames the fight by itself, and the mouse can look round. A button pressed up to 10 frames early still counts.
 
 ## 4. Combat
 

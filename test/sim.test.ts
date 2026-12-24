@@ -4,6 +4,7 @@ import { GOD_IDS, GODS, RULES as R, type GodId } from '../src/sim/data';
 import { B, Fight, type Ev, type Input } from '../src/sim/sim';
 import { Bot } from '../src/sim/bot';
 import { Coach, KEYS, Lesson } from '../client/learn';
+import { ACTIONS, allowed, bind, binds, DEFAULTS, reset, restore } from '../client/binds';
 
 const no: Input = { x: 0, z: 0, b: 0 }, hold = (b: number): Input => ({ x: 0, z: 0, b });
 /** Two gods face to face, d apart. script: what player 0 and 1 hold on each frame. */
@@ -50,4 +51,11 @@ describe('the fight', () => {
 describe('for people', () => {
   it.each(GOD_IDS)('%s: an Aegis raised a quarter of a second after the Heavy begins turns it aside', (g) => { for (const react of [13, 15]) { const s = face(1.8, g, 'Cthulhu'); let seen = -1; const ev: Ev[] = []; for (let t = 0; t < 50; t++) { if (s.fs[0].act === 'heavy' && s.fs[0].t >= 2 && seen < 0) seen = t; ev.push(...s.step([t < 2 ? hold(B.heavy) : no, seen >= 0 && t >= seen + react && t < seen + react + 2 ? hold(B.aegis) : no])); } expect(ev.some((e) => e.k === 'parry'), `${react} frames`).toBe(true); } });
   it('the coach always has something to say, and every lesson is reachable by name', () => { for (const g of GOD_IDS) { const s = new Fight('duel', [g, 'Hastur'], 4), c = new Coach(s, 0, KEYS.keys), l = new Lesson(s, 0, KEYS.keys), b = [new Bot(0, 'hard', 1), new Bot(1, 'normal', 2)]; for (let t = 0; t < 30000 && s.over < 0; t++) { c.step(s.step(b.map((q) => q.think(s)))); } expect(c.tip.length).toBeGreaterThan(20); const p = face(1.8, g, 'Cthulhu'), q = new Lesson(p, 0, KEYS.keys); for (let t = 0; t < 130; t++) q.step(p.step([tap(B.light)(t), no])); expect(q.at, g).toBe(1); for (const t of l.tasks) expect(t.say(KEYS.pad)).not.toMatch(/undefined/); } });
+});
+
+describe('keys', () => {
+  it('no key does two things, and none belongs to the browser', () => { const all = [DEFAULTS.keys, DEFAULTS.keys2].flatMap((b) => ACTIONS.flatMap(([a]) => b[a])); expect(new Set(all).size).toBe(all.length); expect(all.every(allowed)).toBe(true); for (const c of ['ControlLeft', 'AltLeft', 'MetaLeft', 'Escape', 'F5']) expect(allowed(c)).toBe(false); });
+  it('a key given to one action leaves the other, the prompts follow, and the usual keys come back', () => { bind('keys', 'wrath', 0, 'KeyQ'); expect(binds.keys.wrath).toEqual(['KeyQ', 'KeyP']); expect(binds.keys.m1).toEqual(['KeyU']); expect(KEYS.keys.wrath).toBe('Q'); expect(KEYS.keys.m[0]).toBe('U'); reset('keys'); expect(binds).toEqual(DEFAULTS); restore('{"binds":{"keys":{"jump":[5,"ControlLeft"]}}}'); expect(binds.keys.jump).toEqual([]); restore('nonsense'); reset('keys'); expect(KEYS.keys.jump).toBe('Space'); });
+  it.each([[B.light], [B.heavy]])('both mouse buttons, not quite together, raise an Aegis', (first) => { const s = face(6); run(s, 3, () => hold(first)); run(s, 1, () => hold(B.aegis)); expect(s.fs[0].act).toBe('aegis'); const late = face(6); run(late, 9, () => hold(B.light)); run(late, 1, () => hold(B.aegis)); expect(late.fs[0].act).toBe('l1'); });
+  it('a flick takes another god as the target, never yourself or the dead', () => { const s = new Fight('war', ['Cthulhu', 'Hastur', 'Ithaqua']); run(s, 1); const n = (pick: number) => { s.step([{ ...no, pick }]); return s.fs[0].target; }; expect(n(2)).toBe(2); expect(n(0)).toBe(2); expect(n(1)).toBe(1); s.fs[2].act = 'dead'; expect(n(2)).toBe(1); });
 });
