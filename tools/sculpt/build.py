@@ -49,7 +49,7 @@ def main(g):
     c=G[g];m={k:np.array(p,float)*K for k,p in M[g].items()};cx=m['pelvis'][0]
     af=alpha(f'{g}-FRONT');A=af[...,3];ys=np.where((A>128).any(1))[0];foot,top=ys.max()+1,ys.min();hh=foot-top
     v,f=raw(g,c.get('body',120000));k,t,iou=place(v,f,'FRONT',A);b=warp_front(v,f,k,t,A);log('body fits front',round(iou,3),len(f))
-    mids=[np.percentile(b[(np.abs(b[:,0]-m[n][0])<25)&(np.abs(b[:,1]-m[n][1])<25),2],[2,98]).mean() for n in('chest','pelvis','kneeL','kneeR')];zc=np.average(mids,weights=[2,2,1,1]);log('middle of chest, hips, knees',np.round(mids),'->',round(float(zc)))
+    mids=[np.percentile(b[(np.abs(b[:,0]-m[n][0])<25)&(np.abs(b[:,1]-m[n][1])<25),2],[2,98]).mean() for n in('chest','pelvis','kneeL','kneeR')];zc=np.average(mids,weights=c.get('midw',[2,2,1,1]));zc=c.get('zc',zc);log('middle of chest, hips, knees',np.round(mids),'->',round(float(zc)))
     b[:,2]-=zc
     full=(b.copy(),f.copy())
     # ---- head
