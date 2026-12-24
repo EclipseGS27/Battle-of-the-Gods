@@ -9,19 +9,21 @@ export class Bot {
   private wait = 30; private plan = 0; private hold = 0; private side = 1; private near = 1.6; private seen = -1; private seed: number;
   constructor(readonly i: number, readonly level: Level, seed = 7) { this.seed = (seed * 7919 + i * 104729) >>> 0 || 1; }
   private rnd() { this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0; return this.seed / 4294967296; }
+  /** One of the three it can afford and that reaches this far, or nothing. */
+  private miracle(f: Fighter, d: number) { const m = GODS[f.god].moves, ok = ([['m1', B.m1], ['m2', B.m2], ['m3', B.m3]] as const).filter(([k]) => m[k].cost! <= f.div && d >= (m[k].when?.[0] ?? 0) && d <= (m[k].when?.[1] ?? 9) && !(m[k].drink && f.thirst < 45 && f.hp > 700)); return ok.length ? ok[Math.floor(this.rnd() * ok.length)][1] : 0; }
   think(s: Fight): Input {
     const f = s.fs[this.i], L = LEVELS[this.level], out: Input = { x: 0, z: 0, b: 0 }, g: Fighter | undefined = s.fs[f.target]; if (!g || f.act === 'dead') return out;
     let dx = g.x - f.x, dz = g.z - f.z; const d = Math.max(.01, Math.sqrt(dx * dx + dz * dz)); dx /= d; dz /= d; const press = (b: number) => { if (s.tick % 2) out.b |= b; };
     if (this.hold > 0) { this.hold--; out.b |= B.heavy; out.x = dx; out.z = dz; return out; }
     // get off ground that is about to erupt
-    for (const e of s.ents) { const q = SHOTS[e.k]; if (s.fs[e.o].team === f.team || (e.k === 'hali' && this.level === 'easy')) continue; const x = f.x - e.x, z = f.z - e.z, r = Math.sqrt(x * x + z * z); if (r < e.r + 1 && (q.arm ?? 0) > 0) { const k = Math.max(.1, r); out.x = x / k; out.z = z / k; if (this.rnd() < L.sharp * .12) press(B.dash); return out; } }
+    for (const e of s.ents) { const q = SHOTS[e.k]; if (s.fs[e.o].team === f.team || e.k === 'gate' || (e.k === 'hali' && this.level === 'easy')) continue; const x = f.x - e.x, z = f.z - e.z, r = Math.sqrt(x * x + z * z); if (r < e.r + 1 && (q.arm ?? 0) > 0) { const k = Math.max(.1, r); out.x = x / k; out.z = z / k; if (this.rnd() < L.sharp * .12) press(B.dash); return out; } }
     if (f.act === 'hurt' || f.act === 'fly') { if (f.combo >= 3 && this.rnd() < L.sharp * .06) press(B.dash); return out; }
     if (d < 3 && s.move(g) && g.t < 9 && this.seen !== s.tick - g.t) { this.seen = s.tick - g.t; const r = this.rnd(); if (r < L.sharp * .6) press(B.aegis | (s.tick % 2 ? 0 : 0)); else if (r < L.sharp) { out.x = -dz * this.side; out.z = dx * this.side; press(B.dash); } if (out.b) return out; }
     if (f.landed && s.move(f)) { const r = this.rnd(); if (f.act === 'launch') press(B.jump); else if (f.act === 'l3' && (s.tick >> 6) % 3) press(B.heavy); else if (r < L.push * .5) press(f.act === 'l4' && r < .1 ? B.m1 : B.light); return out; }
     if (f.y > .3 && g.y > .3 && d < 3) { press(B.light); return out; }
     if (--this.wait <= 0) { this.wait = Math.floor(L.slow * (.6 + this.rnd())); this.plan = this.rnd() < L.push ? 1 : 0; this.near = 1.2 + this.rnd(); if (this.rnd() < .25) this.side = -this.side;
       if (f.worship >= 100 && d < 9 && this.rnd() < .5) press(B.wrath);
-      else if (this.plan) { const r = this.rnd(), m = GODS[f.god].moves; if (d < 2.6) { if (r < .62) press(B.light); else if (r < .78) this.hold = 5; else if (r < .88) this.hold = R.smiteFrom + 3; else press(B.m3); } else if (d < 9 && f.div > 55 && r < .3) press(m.m1.cost! <= f.div && r < .15 ? B.m1 : B.m2); else if (d > 5 && r > .9) press(B.dash); else if (r > .84) press(B.jump); } if (out.b === 0 && s.tick % 2 === 0) this.wait = 1; }
+      else if (this.plan) { const r = this.rnd(); if (f.thirst > 88 && f.div >= 35) press(B.m3); else if (d < 2.6) { if (r < .62) press(B.light); else if (r < .78) this.hold = 5; else if (r < .88) this.hold = R.smiteFrom + 3; else press(this.miracle(f, d)); } else if (f.div > 45 && r < .34) press(this.miracle(f, d)); else if (d > 5 && r > .9) press(B.dash); else if (r > .84) press(B.jump); } if (out.b === 0 && s.tick % 2 === 0) this.wait = 1; }
     const go = d > this.near ? 1 : 0, k = this.plan ? 1 : .55; out.x = (dx * go - dz * this.side * (go ? .25 : .5)) * k; out.z = (dz * go + dx * this.side * (go ? .25 : .5)) * k; return out;
   }
 }
