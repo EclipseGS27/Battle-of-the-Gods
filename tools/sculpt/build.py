@@ -176,6 +176,7 @@ def main(g):
     soft=.75*cloth*ss(j['pelvis'][1],j['kneeR'][1]-.05,y);skull=np.linalg.norm(P-[j['head'][0],hy+c.get('skull',.05),-.01],axis=1)
     hair=ss(c.get('hair0',.08),c.get('hair0',.08)+.12,skull)*ishead*c.get('hairsoft',.6);soft=np.where(ishead,hair,soft)
     soft*=1-kc
+    if c.get('tail'): soft=np.maximum(soft,.8*ss(.10,.24,-P[:,2])*ss(.62,.5,y)*(np.abs(P[:,0])<.4))
     sway=.35*soft
     for _ in range(4): soft=.5*soft+.5*(L@soft)/dg
     np.savez(f'{S}gen/{g}-rig.npz',P=P,f=ff,j=np.array([Jt[n] for n in names]),names=names,par=[ix[par[n]] if par[n] else -1 for n in names],w=wt,jt=jt,soft=soft,sway=sway,head=ishead,cloth=cloth,px=vv,refs=json.dumps(refs,default=float),hh=hh,foot=foot,cx=cx);log('rigged')

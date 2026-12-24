@@ -20,6 +20,7 @@ def bake(g,size=2048):
     col=np.zeros((len(X),3));tot=np.zeros(len(X));up=np.c_[px[:,0],-px[:,1],px[:,2]] # y up pixels
     A=alpha(f'{g}-FRONT');inks=np.zeros(len(X));isH=np.zeros(len(X),bool)
     if 'hair' in c: isH=Hd&(~cv2_poly(c['face'],Q[:,:2])|((Q[:,2]<np.median(px[head,2])+c.get('facez',0))&(Q[:,1]<c.get('jaw',130)*K)))
+    ruled=[q_(X) for q_,_ in c.get('rules',[])] # parts that may only take some colours: a tail is not a sash
     for view in ('FRONT','BACK','LEFT','RIGHT'):
         im=alpha(f'{g}-{view}').astype(np.float32);a=im[...,3];side=view in('LEFT','RIGHT')
         if view=='FRONT': pr=lambda p:np.c_[p[:,0],p[:,1],p[:,2]]
@@ -46,13 +47,16 @@ def bake(g,size=2048):
         rgb=im[...,2::-1];ink=(im[...,:3].max(-1)<58);nk=remap(cv2.GaussianBlur(ink.astype(np.float32),(0,0),1.5),mx,my,cv2.INTER_LINEAR)
         if 'hair' in c: # hair takes only hair colour
             hm=(c['hair'](rgb)&(a>200)).astype(np.uint8);hm=cv2.morphologyEx(cv2.morphologyEx(hm,cv2.MORPH_OPEN,np.ones((3,3))),cv2.MORPH_CLOSE,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(9,9)));w_*=np.where(isH,remap(hm.astype(np.float32),mx,my,cv2.INTER_LINEAR)>.5,1.)
+        for m_,(_,ok_) in zip(ruled,c.get('rules',[])): w_*=np.where(m_,remap(cv2.erode(ok_(rgb).astype(np.float32),np.ones((3,3))),mx,my,cv2.INTER_LINEAR)>.5,1.)
         for y0,y1,ok_ in c.get('legsonly',[]): # what hangs in front of the legs must not print on them
             w_*=np.where(~Hd&(cl<.5)&(Q[:,1]>y0*K)&(Q[:,1]<y1*K),remap(cv2.erode(ok_(rgb).astype(np.float32),np.ones((5,5))),mx,my,cv2.INTER_LINEAR)>.5,1.)
         inks+=nk*w_**3;w_=w_**3*(c.get('viewgain',{}).get(view,1.));col+=sam.reshape(-1,3)*w_[:,None];tot+=w_
     ok=tot>.02;col[ok]/=tot[ok,None];log('painted directly',round(ok.mean(),3))
     # unseen places take the paint of the nearest seen place that faces the same way
-    st=np.array([1,2.2,1.6]);kind=Hd.astype(int)+isH;clean=inks/np.maximum(tot,1e-9)<.15 # and never from an ink line
-    for hd in (0,1,2):
+    st=np.array([1,2.2,1.6]);kind=Hd.astype(int)+isH
+    for i,m_ in enumerate(ruled): kind[m_]=3+i
+    clean=inks/np.maximum(tot,1e-9)<.15 # and never from an ink line
+    for hd in range(3+len(ruled)):
         a_=np.where(ok&(kind==hd)&clean)[0];b_=np.where(~ok&(kind==hd))[0]
         if len(b_) and len(a_):
             a_=a_[::3];tr=cKDTree(np.c_[X[a_]*st,Nn[a_]*.05]);r,i=tr.query(np.c_[X[b_]*st,Nn[b_]*.05],k=6,workers=-1);wq=1/(r+1e-4)**2;col[b_]=(col[a_][i]*wq[...,None]).sum(1)/wq.sum(1)[:,None]
