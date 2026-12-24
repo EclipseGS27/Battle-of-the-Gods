@@ -3,8 +3,8 @@
 import { GODS, RULES as R, SHOTS, type Cast, type GodId, type Hit, type Move, type MoveId, type ShotKind } from './data';
 
 export const B = { light: 1, heavy: 2, jump: 4, dash: 8, aegis: 16, m1: 32, m2: 64, m3: 128, wrath: 256, swap: 512 } as const;
-/** x, z: which way in the world, -1 to 1. b: buttons held. */
-export interface Input { x: number; z: number; b: number }
+/** x, z: which way in the world, -1 to 1. b: buttons held. pick: take this god as the target. */
+export interface Input { x: number; z: number; b: number; pick?: number }
 export type Act = 'idle' | 'air' | 'dash' | 'aegis' | 'charge' | 'hurt' | 'fly' | 'down' | 'stagger' | 'blink' | 'dead' | MoveId;
 export interface Fighter {
   i: number; god: GodId; team: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; fx: number; fz: number;
@@ -14,11 +14,13 @@ export interface Fighter {
   /** Zeus's charges on this god, how long they hold, and whose. */ volt: number; voltT: number; voltBy: number; /** Mars: legionaries behind him. */ legion: number; /** Janus: 0 the young face, 1 the old one. */ face: number;
   /** Damage dealt this life, which is what Anubis weighs. */ dealt: number; /** Sekhmet: 0 to 100, and how long before it fades. */ thirst: number; thirstT: number; plague: number; plagueBy: number;
   /** Where he stood, frame by frame, three seconds back. */ past: number[]; /** Frames before another door will take him. */ gated: number; /** Speed or charge of the move going on. */ go: number; pow: number;
+  /** Its own rule: Dread, doubles waiting, or wind. ruleT: frames awake, or frames on the ground. */ rule: number; ruleT: number; /** Free dashes left in the air. */ skips: number; /** A charge shrugs off one light blow. */ guts: number;
+  /** Letters of the Name written over this god, by whom, how long since, and frames until it is spoken. */ mark: number; markBy: number; markT: number; said: number;
 }
 export interface Ent { id: number; k: ShotKind; o: number; x: number; y: number; z: number; vx: number; vz: number; r: number; t: number; hit: number[]; /** How much harder than usual. */ m: number; /** Has been through a door. */ via?: boolean }
 export type Ev =
-  | { k: 'hit'; a: number; v: number; x: number; y: number; z: number; w: number; dmg: number; m: string; ent?: ShotKind; combo: number }
-  | { k: 'act'; i: number; act: Act } | { k: 'parry' | 'broken'; a: number; v: number } | { k: 'dodge' | 'jump' | 'land' | 'blink' | 'unblink' | 'burst' | 'rebirth' | 'charged' | 'empty' | 'wall'; i: number; x: number; y: number; z: number }
+  | { k: 'hit'; a: number; v: number; x: number; y: number; z: number; w: number; dmg: number; m: string; ent?: ShotKind; combo: number; /** It hurt, and did not stop them. */ held?: boolean }
+  | { k: 'act'; i: number; act: Act } | { k: 'parry' | 'broken'; a: number; v: number } | { k: 'dodge' | 'jump' | 'land' | 'blink' | 'unblink' | 'burst' | 'rebirth' | 'charged' | 'empty' | 'wall' | 'rule' | 'letter' | 'spoken' | 'feint' | 'bounce'; i: number; x: number; y: number; z: number }
   | { k: 'law'; r: Rule; i: number; v: number; n: number; x: number; y: number; z: number }
   | { k: 'shot'; id: number; s: ShotKind; o: number; x: number; z: number } | { k: 'go'; id: number; s: ShotKind; o: number; x: number; z: number } | { k: 'end'; id: number; s: ShotKind; o: number; x: number; z: number; hitting: boolean }
   | { k: 'omen'; i: number } | { k: 'ko'; i: number; by: number } | { k: 'round'; by: number } | { k: 'over'; by: number };
@@ -26,7 +28,7 @@ export type Ev =
 export type Rule = 'charge' | 'static' | 'raise' | 'fall' | 'legion' | 'face' | 'thirst' | 'drink' | 'gate' | 'guard' | 'door' | 'back';
 export type Mode = 'duel' | 'war' | 'practice';
 
-const ACTS_FREE = new Set<Act>(['idle', 'air']), STRING: MoveId[] = ['l1', 'l2', 'l3', 'l4'], AIR: MoveId[] = ['a1', 'a2', 'a3'];
+const ACTS_FREE = new Set<Act>(['idle', 'air']), CALM = { rule: 0, ruleT: 0, skips: 0, guts: 0, mark: 0, markBy: -1, markT: 0, said: 0, volt: 0, voltT: 0, voltBy: -1, legion: 0, dealt: 0, thirst: 0, thirstT: 0, plague: 0, plagueBy: -1, gated: 0 };
 const SPOT = [[-6, 0], [6, 0], [0, -6], [0, 6]], clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x)), len = (x: number, z: number) => Math.sqrt(x * x + z * z);
 const DT = 1 / 60, LIGHT = new Set<string>(['l1', 'l2', 'l3', 'l4', 'a1', 'a2', 'a3']), BASIC = new Set<string>([...LIGHT, 'heavy', 'smite', 'launch']), ENDS = new Set<string>(['l4', 'a3', 'heavy', 'smite']), REACH = R.tide.reach;
 
@@ -34,12 +36,12 @@ export class Fight {
   fs: Fighter[] = []; ents: Ent[] = []; ev: Ev[] = []; tick = 0; omen = 0; omenBy = -1; over = -1; wait = 0; round = 1; /** Every blow of the last while, for the Gates of War. */ private log: number[] = []; private ids = 1; private seed: number;
   constructor(readonly mode: Mode, gods: GodId[], seed = 1, teams?: number[]) {
     this.seed = seed >>> 0 || 1;
-    gods.forEach((god, i) => this.fs.push({ i, god, team: teams?.[i] ?? i, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, fx: 1, fz: 0, hp: R.hp, div: R.divinity, worship: 0, souls: 0, act: 'idle', t: 0, stop: 0, safe: 0, stun: 0, jumps: 2, airs: 0, target: -1, held: 0, buf: 0, bufT: 0, struck: 0, landed: false, missed: true, leash: 0, combo: 0, walled: false, grip: -1, by: gods.map(() => 0), byAt: gods.map(() => -9999), last: [], lastBy: -1, slow: 0, hitN: 0, hitT: 0, volt: 0, voltT: 0, voltBy: -1, legion: 0, face: 0, dealt: 0, thirst: 0, thirstT: 0, plague: 0, plagueBy: -1, past: [], gated: 0, go: 0, pow: 0 }));
+    gods.forEach((god, i) => this.fs.push({ i, god, team: teams?.[i] ?? i, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, fx: 1, fz: 0, hp: R.hp, div: R.divinity, worship: 0, souls: 0, act: 'idle', t: 0, stop: 0, safe: 0, stun: 0, jumps: 2, airs: 0, target: -1, held: 0, buf: 0, bufT: 0, struck: 0, landed: false, missed: true, leash: 0, combo: 0, walled: false, grip: -1, by: gods.map(() => 0), byAt: gods.map(() => -9999), last: [], lastBy: -1, slow: 0, hitN: 0, hitT: 0, face: 0, past: [], go: 0, pow: 0, ...CALM }));
     for (const f of this.fs) this.place(f);
   }
   rnd() { this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0; return this.seed / 4294967296; }
-  private say(k: 'dodge' | 'jump' | 'land' | 'blink' | 'unblink' | 'burst' | 'rebirth' | 'charged' | 'empty' | 'wall', f: Fighter) { this.ev.push({ k, i: f.i, x: f.x, y: f.y, z: f.z }); }
-  private place(f: Fighter) { const s = SPOT[f.i]; Object.assign(f, { x: s[0], y: 0, z: s[1], vx: 0, vy: 0, vz: 0, fx: -s[0] / 6 || 0, fz: -s[1] / 6 || 0, act: 'idle', t: 0, stop: 0, stun: 0, leash: 0, combo: 0, grip: -1, jumps: 2, airs: 0, slow: 0, volt: 0, voltT: 0, legion: 0, dealt: 0, thirst: 0, thirstT: 0, plague: 0, past: [], gated: 0 }); }
+  private say(k: 'dodge' | 'jump' | 'land' | 'blink' | 'unblink' | 'burst' | 'rebirth' | 'charged' | 'empty' | 'wall' | 'rule' | 'letter' | 'spoken' | 'feint' | 'bounce', f: Fighter) { this.ev.push({ k, i: f.i, x: f.x, y: f.y, z: f.z }); }
+  private place(f: Fighter) { const s = SPOT[f.i]; Object.assign(f, { x: s[0], y: 0, z: s[1], vx: 0, vy: 0, vz: 0, fx: -s[0] / 6 || 0, fz: -s[1] / 6 || 0, act: 'idle', t: 0, stop: 0, stun: 0, leash: 0, combo: 0, grip: -1, jumps: GODS[f.god].jumps, airs: 0, slow: 0, ...CALM, past: [] }); }
   private rule(r: Rule, f: Fighter, v = f, n = 0) { this.ev.push({ k: 'law', r, i: f.i, v: v.i, n, x: v.x, y: v.y, z: v.z }); }
   /** Is he standing in his own water? */
   wet(f: Fighter) { return f.god === 'Poseidon' && f.y < 1.2 && this.ents.some((e) => (e.k === 'pool' || e.k === 'sea') && e.o === f.i && len(e.x - f.x, e.z - f.z) < e.r); }
@@ -55,15 +57,15 @@ export class Fight {
     if (this.wait > 0 && !--this.wait && this.over < 0) this.fresh();
     for (const f of this.fs) { if (f.stop > 0) { f.stop--; continue; } this.live(f, inputs[f.i] ?? { x: 0, z: 0, b: 0 }); if (this.omen) return this.ev; }
     for (const f of this.fs) if (!f.stop) this.glide(f);
-    this.crowd(); for (const f of this.fs) if (!f.stop) this.strike(f); this.loose();
+    this.crowd(); for (const f of this.fs) if (!f.stop) this.strike(f); this.loose(); this.names();
     if (this.mode === 'war' && this.over < 0 && this.tick >= R.war) { const b = this.fs.reduce((a, f) => (f.souls > a.souls || (f.souls === a.souls && f.worship > a.worship) ? f : a)); this.over = b.i; this.ev.push({ k: 'over', by: b.i }); }
     return this.ev;
   }
   /** A press is remembered for 10 frames, so a button pushed a little early still counts. */
-  private listen(f: Fighter, n: Input) { const fresh = n.b & ~f.held; f.held = n.b; if (fresh) { f.buf = fresh; f.bufT = 10; } else if (f.bufT && !--f.bufT) f.buf = 0; }
+  private listen(f: Fighter, n: Input) { const fresh = n.b & ~f.held; f.held = n.b; if (fresh) { f.buf = fresh; f.bufT = 10; } else if (f.bufT && !--f.bufT) f.buf = 0; if (n.pick !== undefined && this.fs[n.pick] && this.foe(f, this.fs[n.pick])) f.target = n.pick; }
   private want(f: Fighter, b: number) { if (!(f.buf & b)) return false; f.buf &= ~b; return true; }
   start(f: Fighter, act: Act) { f.act = act; f.t = 0; f.struck = 0; f.landed = false; f.missed = true; f.go = 0; f.pow = 0; this.ev.push({ k: 'act', i: f.i, act });
-    if (BASIC.has(act)) f.t = this.early(f); else if (f.god === 'Janus' && (act === 'm1' || act === 'm2' || act === 'm3')) { f.face = 1 - f.face; this.rule('face', f, f, f.face); } }
+    if (BASIC.has(act) && act !== 'heavy') f.t = this.early(f); /* a Heavy is never hurried: people must be able to see it coming */ else if (f.god === 'Janus' && (act === 'm1' || act === 'm2' || act === 'm3')) { f.face = 1 - f.face; this.rule('face', f, f, f.face); } }
   /** Frames of a wind-up that are already behind him. */
   private early(f: Fighter) { return f.god === 'Janus' && !f.face ? R.faces.early : f.god === 'Sekhmet' ? Math.floor(f.thirst / 34) : 0; }
   private pay(f: Fighter, n: number) { if (f.div < n) { this.say('empty', f); return false; } f.div -= n; return true; }
@@ -86,16 +88,26 @@ export class Fight {
     if (f.plague > 0 && f.act !== 'dead') { f.plague--; if (f.plague % 15 === 0) this.hurt(f, Math.round(R.plague * 15), f.plagueBy); if ((f.act as Act) === 'dead') return; }
     if (f.thirst > 0) { if (f.thirstT > 0) f.thirstT--; else f.thirst = Math.max(0, f.thirst - R.thirst.fade); if (f.thirst >= 100 && f.act !== 'dead' && f.act !== 'wrath' && this.tick % 10 === 0) f.hp = Math.max(1, f.hp - R.thirst.burn * 10); }
     this.aim(f, n, !!(f.buf & (B.light | B.heavy | B.m1 | B.m2 | B.m3)));
+    // two fingers never land on the same frame: an attack only just begun still becomes an Aegis
+    if (f.t <= 4 && (f.act === 'l1' || f.act === 'a1' || f.act === 'charge') && this.want(f, B.aegis)) { f.buf = 0; this.look(f); this.start(f, 'aegis'); }
     const m = this.move(f), near = f.y <= 0;
     switch (f.act) {
       case 'idle': case 'air': {
-        f.leash = 0; f.combo = 0; f.walled = false; if (near && f.act === 'air' && f.vy <= 0) { this.start(f, 'idle'); f.jumps = 2; f.airs = 0; this.say('land', f); }
-        const run = R.run * g.run * (f.slow ? SHOTS.hali.slow! : 1) * (1 + R.thirst.run * f.thirst / 100) * (this.wet(f) ? R.tide.run : 1), grip = near ? .22 : .07; f.vx += (n.x * run - f.vx) * grip; f.vz += (n.z * run - f.vz) * grip;
+        f.leash = 0; f.combo = 0; f.walled = false; if (near && f.act === 'air' && f.vy <= 0) { this.start(f, 'idle'); this.ground(f); this.say('land', f); }
+        if (g.hover && f.held & B.jump && f.vy < -1.6) f.vy = -1.6; // cloth catches the air
+        const run = R.run * g.run * (f.god === 'Ithaqua' ? 1 + .05 * f.rule : 1) * (1 + R.thirst.run * f.thirst / 100) * (this.wet(f) ? R.tide.run : 1) * (f.slow ? SHOTS.hali.slow! : 1), grip = near ? .22 : .07; f.vx += (n.x * run - f.vx) * grip; f.vz += (n.z * run - f.vz) * grip;
         if (len(n.x, n.z) > .2) this.face(f, n.x, n.z, .3); else if (near) this.look(f, .12); this.choose(f, n); break;
       }
-      case 'dash': if (f.t === 1) f.safe = Math.max(f.safe, R.dashSafe); { const s = f.t < 14 ? R.dashSpeed : R.dashSpeed * .35; f.vx = f.fx * s; f.vz = f.fz * s; f.vy = 0; } if (f.t > 11 && f.buf & (B.light | B.heavy | B.jump | B.aegis | B.m1 | B.m2 | B.m3)) { this.free(f); this.look(f); this.choose(f, n); } else if (f.t >= R.dashFrames) this.free(f); break;
+      case 'dash': {
+        const d = g.dash, go = d.frames - 7; if (f.t === 1) f.safe = Math.max(f.safe, d.safe); f.vy = 0;
+        const near1 = this.fs[f.target], far = near1 ? len(near1.x - f.x, near1.z - f.z) : 99, at = near1 && far > .01 ? ((near1.x - f.x) * f.fx + (near1.z - f.z) * f.fz) / far : 0;
+        if (d.kind === 'surf' && f.t % 5 === 1 && near) this.water(f.i, f.x, f.z);
+        if (d.kind === 'bolt') for (const v of this.fs) if (this.foe(f, v) && !v.safe && !(f.struck & (1 << v.i)) && len(v.x - f.x, v.z - f.z) < 1.3 && Math.abs(v.y - f.y) < 1.6) { f.struck |= 1 << v.i; this.store(f, v); }
+        if (d.kind === 'step' || d.kind === 'door') { f.vx = f.vz = 0; if (f.t === 6) { const to = d.kind === 'door' && at > .7 && far < d.speed + .5 ? far + 1.4 : d.speed, x = to > far && at > .7 ? (near1.x - f.x) / far : f.fx, z = to > far && at > .7 ? (near1.z - f.z) / far : f.fz, p = d.kind === 'door' ? this.clampTo(f.x + x * to, f.z + z * to) : this.clampTo(f.x + f.fx * d.speed, f.z + f.fz * d.speed); f.x = p[0]; f.z = p[1]; if (d.kind === 'door') this.look(f); } } else { const s = f.t < go ? d.speed : d.speed * .35; f.vx = f.fx * s; f.vz = f.fz * s; }
+        if (f.t > (d.kind === 'step' || d.kind === 'door' || d.kind === 'pounce' ? 7 : 11) && f.buf & (B.light | B.heavy | B.jump | B.aegis | B.m1 | B.m2 | B.m3)) { this.free(f); this.look(f); this.choose(f, n); } else if (f.t >= d.frames) { if (d.kind === 'sink' && near) { this.look(f); this.start(f, 'surface'); } else this.free(f); } break;
+      }
       case 'aegis': f.vx *= .8; f.vz *= .8; if (f.t >= R.aegisTotal) this.free(f); break;
-      case 'charge': { this.look(f, .2); const s = R.run * .34; f.vx = n.x * s; f.vz = n.z * s; if (f.t === R.smiteFrom) this.say('charged', f); const held = f.held & B.heavy; if (!held && f.t < R.smiteFrom) { const t = f.t; this.start(f, 'heavy'); f.t = Math.min(t, 8) + this.early(f); } else if ((!held && f.t >= R.smiteFrom) || f.t >= R.smiteMax) this.start(f, 'smite'); break; }
+      case 'charge': { this.look(f, .2); const s = R.run * .34; f.vx = n.x * s; f.vz = n.z * s; if (f.t === R.smiteFrom) this.say('charged', f); const held = f.held & B.heavy; if (!held && f.t < R.smiteFrom) { const t = f.t; this.start(f, 'heavy'); f.t = Math.min(t, 8); } else if ((!held && f.t >= R.smiteFrom) || f.t >= R.smiteMax) this.start(f, 'smite'); break; }
       case 'hurt': case 'fly': case 'stagger': {
         f.leash++; f.vx *= near ? .88 : .985; f.vz *= near ? .88 : .985; if (f.stun > 0) f.stun--;
         if (f.act !== 'stagger' && f.buf & B.dash && this.fs[f.lastBy] && f.leash > 2) { this.want(f, B.dash); if (this.pay(f, R.blink)) { this.start(f, 'blink'); f.safe = 14; this.say('blink', f); break; } }
@@ -107,23 +119,27 @@ export class Fight {
       case 'dead': f.vx *= .92; f.vz *= .92; if (this.mode === 'war' && f.t >= R.rebirth && this.over < 0) { this.place(f); f.hp = R.hp; f.div = R.divinity; f.safe = R.rebirthSafe; f.by.fill(0); this.say('rebirth', f); } break;
       default: if (m) this.act(f, n, m);
     }
+    if (f.god === 'Cthulhu' && f.ruleT && !--f.ruleT) f.rule = 0;
+    if (f.god === 'Ithaqua') { f.ruleT = near && f.act !== 'dash' ? f.ruleT + 1 : 0; if (f.ruleT > R.galeDrop) f.rule = 0; }
     f.slow = Math.max(0, f.slow - 1);
   }
-  private free(f: Fighter) { this.start(f, f.y > 0 ? 'air' : 'idle'); if (f.y <= 0) { f.jumps = 2; f.airs = 0; } }
+  private free(f: Fighter) { this.start(f, f.y > 0 ? 'air' : 'idle'); if (f.y <= 0) this.ground(f); }
+  private ground(f: Fighter) { const g = GODS[f.god]; f.jumps = g.jumps; f.airs = 0; f.skips = g.dash.free ?? 0; }
   /** What a free god does with the button just pressed. */
   private choose(f: Fighter, n: Input): boolean {
     if (this.over >= 0 || this.wait) return false; const ground = f.y <= 0;
     if (f.buf & B.wrath && f.worship >= 100) { this.want(f, B.wrath); f.worship = 0; f.vx = f.vz = 0; this.look(f); this.omen = R.omen; this.omenBy = f.i; this.ev.push({ k: 'omen', i: f.i }); return true; }
-    for (const [b, id] of [[B.m1, 'm1'], [B.m2, 'm2'], [B.m3, 'm3']] as const) if (this.want(f, b)) { if (!this.pay(f, GODS[f.god].moves[id].cost!)) continue; this.look(f); this.start(f, id); return true; }
+    for (const [b, id] of [[B.m1, 'm1'], [B.m2, 'm2'], [B.m3, 'm3']] as const) if (this.want(f, b)) { if (!this.pay(f, GODS[f.god].moves[id].cost!)) continue; if (f.god === 'Nyarlathotep' && f.rule < 3) { f.rule++; this.say('rule', f); } this.look(f); this.start(f, id); return true; }
     if (this.want(f, B.aegis)) { if (f.thirst >= 100) this.say('empty', f); else { this.look(f); this.start(f, 'aegis'); return true; } }
-    if (this.want(f, B.dash)) { if (this.pay(f, R.dash)) { if (len(n.x, n.z) > .2) this.face(f, n.x, n.z); else { f.fx = -f.fx; f.fz = -f.fz; } this.start(f, 'dash'); return true; } }
-    if (f.jumps > 0 && this.want(f, B.jump)) { f.vy = f.jumps === 2 ? R.jump : R.jump2; f.jumps--; f.y = Math.max(f.y, .01); this.start(f, 'air'); this.say('jump', f); return true; }
-    if (this.want(f, B.light)) { if (!ground && f.airs >= 3) return false; this.look(f); this.start(f, ground ? 'l1' : AIR[f.airs]); if (!ground) f.airs++; return true; }
-    if (this.want(f, B.heavy)) { this.look(f); if (ground) this.start(f, 'charge'); else this.start(f, 'dive'); return true; }
+    if (this.want(f, B.dash)) { const free = !ground && f.skips > 0; if (free) f.skips--; if (free || this.pay(f, GODS[f.god].dash.cost)) { if (len(n.x, n.z) > .2) this.face(f, n.x, n.z); else { f.fx = -f.fx; f.fz = -f.fz; } this.start(f, 'dash'); return true; } }
+    if (f.jumps > 0 && this.want(f, B.jump)) { f.vy = ground ? R.jump : R.jump2; f.jumps--; f.y = Math.max(f.y, .01); this.start(f, 'air'); this.say('jump', f); return true; }
+    if (this.want(f, B.light)) { const air = GODS[f.god].air; if (!ground && f.airs >= air.length) return false; this.look(f); this.start(f, ground ? 'l1' : air[f.airs]); if (!ground) f.airs++; return true; }
+    if (this.want(f, B.heavy)) { this.look(f); if (ground) { this.start(f, 'charge'); f.guts = 1; } else this.start(f, 'dive'); return true; }
     return false;
   }
   private act(f: Fighter, n: Input, m: Move) {
-    const id = f.act as MoveId, air = id[0] === 'a', g = this.fs[f.target], t = f.t; f.vx *= .8; f.vz *= .8;
+    const id = f.act as MoveId, air = id[0] === 'a', g = this.fs[f.target], t = f.t, k = GODS[f.god]; f.vx *= .8; f.vz *= .8;
+    if (m.feint && t < m.feint && f.buf & B.dash) { this.want(f, B.dash); this.start(f, 'idle'); f.t = 0; this.say('feint', f); return; }
     if (m.safe && t === Math.max(1, m.safe[0])) f.safe = m.safe[1] - m.safe[0];
     if (m.hold && t === m.hold[0] && f.held & B.m1 && f.pow < m.hold[1]) { f.pow++; f.t--; if (g) this.look(f, .3); return; }
     if (id === 'wrath' && g) this.look(f, .15);
@@ -144,12 +160,13 @@ export class Fight {
     for (const c of m.cast ?? []) if (c.at === t && !(c.landed && !f.landed) && !(c.need && f.legion < c.need)) this.cast(f, c);
     if (f.god === 'Mars' && f.legion > 0 && f.t === t && (id === 'heavy' || id === 'smite') && t === m.hits![0].at + 5) this.charge(f);
     if (m.next && t >= m.next) { // going on: the next in the string, or, if the blow landed, anything at all
-      const s = STRING.indexOf(id), a = AIR.indexOf(id);
-      if (s >= 0 && s < 3 && this.want(f, B.light)) { this.aim(f, n, true); this.look(f); return this.start(f, STRING[s + 1]); }
-      if (a >= 0 && a < 2 && f.y > 0 && this.want(f, B.light)) { this.look(f); f.airs = a + 2; return this.start(f, AIR[a + 1]); }
+      const s = k.string.indexOf(id), a = k.air.indexOf(id);
+      if (m.rise && f.landed && this.want(f, B.light | B.jump)) { f.y = Math.max(f.y, .01); f.vy = 11; f.jumps = k.jumps - 1; f.airs = 1; this.look(f); this.start(f, 'a1'); this.say('jump', f); return; }
+      if (s >= 0 && s < k.string.length - 1 && this.want(f, B.light)) { this.aim(f, n, true); this.look(f); return this.start(f, k.string[s + 1]); }
+      if (a >= 0 && a < k.air.length - 1 && f.y > 0 && this.want(f, B.light)) { this.look(f); f.airs = a + 2; return this.start(f, k.air[a + 1]); }
       if (f.landed) {
         if (s >= 0 && this.want(f, B.heavy)) { this.look(f); return this.start(f, 'launch'); }
-        if (id === 'launch' && this.want(f, B.jump) && g) { f.y = Math.max(f.y, .01); f.vy = 13.5; f.jumps = 1; f.airs = 0; this.start(f, 'air'); this.say('jump', f); return; }
+        if (id === 'launch' && this.want(f, B.jump) && g) { f.y = Math.max(f.y, .01); f.vy = 13.5; f.jumps = k.jumps - 1; f.airs = 0; this.start(f, 'air'); this.say('jump', f); return; }
         if (f.buf & (B.dash | B.m1 | B.m2 | B.m3 | B.wrath) && this.choose(f, n)) return;
       }
     }
@@ -183,7 +200,7 @@ export class Fight {
   private strike(f: Fighter) {
     const m = this.move(f); if (!m?.hits) return; const wide = this.wet(f) ? REACH : 1; m.hits.forEach((h, n) => {
       if (f.t < h.at || f.t >= h.at + (h.len ?? 3)) return; if (h.again && f.t === h.at && !(f.pow & (1 << n))) { f.pow |= 1 << n; f.struck = 0; } if (f.act === 'dive' && f.t > 60 && f.t !== 90) return; const x = f.x + f.fx * (h.f ?? 0), z = f.z + f.fz * (h.f ?? 0), y = f.y + (h.up ?? 1);
-      for (const v of this.fs) { if (!this.foe(f, v) || f.struck & (1 << v.i)) continue; const dy = Math.max(0, Math.abs(v.y + 1 - y) - 1); if ((v.x - x) ** 2 + (v.z - z) ** 2 + dy * dy > (h.r * wide + R.body) ** 2) continue; f.struck |= 1 << v.i; f.missed = false; if (this.blow(f, v, h, f.act as MoveId)) { f.landed = true; if (m.carry) { f.grip = v.i; f.t = 23; v.act = 'fly'; v.t = 0; v.y = Math.max(v.y, .05); } } }
+      for (const v of this.fs) { if (!this.foe(f, v) || f.struck & (1 << v.i)) continue; const dy = Math.max(0, Math.abs(v.y + 1 - y) - 1); if ((v.x - x) ** 2 + (v.z - z) ** 2 + dy * dy > (h.r * wide + R.body) ** 2) continue; f.struck |= 1 << v.i; f.missed = false; if (this.blow(f, v, h, f.act as MoveId)) { f.landed = true; if (m.carry) { f.grip = v.i; f.t = 23; v.act = 'fly'; v.t = 0; v.y = Math.max(v.y, .05); } if (m.calls) this.call(f, v, m.calls === 'all'); if (m.bounce) { this.start(f, 'air'); f.vy = 11.5; f.jumps = Math.max(1, f.jumps); f.airs = 0; f.skips = Math.max(1, f.skips); this.say('bounce', f); } } }
     });
   }
   /** The legion strikes over his shoulder, a moment after him. */
@@ -195,16 +212,30 @@ export class Fight {
   }
   /** What follows a blow that landed. */
   private after(a: Fighter, v: Fighter, m: MoveId, e?: Ent) {
-    if (a.god === 'Zeus' && !e) { if (LIGHT.has(m)) { v.volt = v.voltBy === a.i ? Math.min(R.static.max, v.volt + 1) : 1; v.voltBy = a.i; v.voltT = R.static.last; this.rule('charge', a, v, v.volt); } }
+    if (a.god === 'Zeus' && !e) { if (LIGHT.has(m)) this.store(a, v); }
     if (a.god === 'Mars' && !e && a.legion < R.legion.max) { a.legion++; this.rule('raise', a, a, a.legion); }
     if (a.god === 'Poseidon' && !e && v.y < 2) this.water(a.i, v.x, v.z);
     if (a.god === 'Sekhmet' && m !== 'wrath') { const was = a.thirst; a.thirst = Math.min(100, a.thirst + R.thirst.hit * (e ? .45 : 1)); a.thirstT = R.thirst.hold; if (was < 100 && a.thirst >= 100) this.rule('thirst', a); }
     if (e && SHOTS[e.k].plague && v.act !== 'dead') { v.plague = Math.min(720, v.plague + SHOTS[e.k].plague!); v.plagueBy = a.i; }
   }
+  private store(a: Fighter, v: Fighter) { v.volt = v.voltBy === a.i ? Math.min(R.static.max, v.volt + 1) : 1; v.voltBy = a.i; v.voltT = R.static.last; this.rule('charge', a, v, v.volt); }
   /** Lightning leaves everybody it was stored in, and jumps to whoever is near. Gives back what it adds to the blow. */
   private spark(a: Fighter, v: Fighter) { const S = R.static, n = v.volt; v.volt = 0; v.voltT = 0; this.rule('static', a, v, n); for (const g of this.fs) if (g !== v && this.foe(a, g) && !g.safe && len(g.x - v.x, g.z - v.z) < S.jump) { this.rule('static', a, g, n); this.blow(a, g, { at: 0, r: 0, dmg: n * S.dmg * S.share + 20, stun: 26, kb: 4, w: .5 }, 'm3'); } return n * S.dmg; }
   /** Shield wall and slammed door only cover the front. */
-  private walled(v: Fighter, x: number, z: number) { const m = this.move(v); return !!m?.guard && v.t >= m.guard[0] && v.t <= m.guard[1] && (x - v.x) * v.fx + (z - v.z) * v.fz > 0; }
+  private walled(v: Fighter, x: number, z: number) { const m = this.move(v), up = m?.guard ? v.t >= m.guard[0] && v.t <= m.guard[1] : v.act === 'dash' && GODS[v.god].dash.kind === 'shield' && v.t < 16; return up && (x - v.x) * v.fx + (z - v.z) * v.fz > 0; }
+  /** A double steps out on the far side of whoever was hit. */
+  private call(f: Fighter, v: Fighter, all: boolean) {
+    const n = all ? f.rule : Math.min(1, f.rule); f.rule -= n; for (let i = 0; i < n; i++) { let x = v.x - f.x, z = v.z - f.z; const d = Math.max(.1, len(x, z)); x /= d; z /= d; { const c = [.5, -.5, .1][i], q = [.866, .866, -.995][i], a = x * c - z * q; z = x * q + z * c; x = a; }
+      const p = this.clampTo(v.x + v.vx * .16 + x * 1.3, v.z + v.vz * .16 + z * 1.3), e: Ent = { id: this.ids++, k: 'double', o: f.i, x: p[0], y: v.y, z: p[1], vx: -x, vz: -z, r: SHOTS.double.r, t: -i * 9, hit: this.fs.map(() => -999), m: 1 }; this.ents.push(e); this.ev.push({ k: 'shot', id: e.id, s: 'double', o: f.i, x: e.x, z: e.z }); }
+  }
+  /** Hastur: another letter. */
+  private write(a: Fighter, v: Fighter) { if (v.mark > R.letters || (v.mark && v.markT > R.letterFade - R.letterGap)) return; v.mark = v.markBy === a.i ? v.mark + 1 : 1; v.markBy = a.i; v.markT = R.letterFade; if (v.mark >= R.letters) { v.mark = R.letters + 1; v.said = R.spoken; } this.say('letter', v); }
+  /** Letters fade one by one. A finished Name is spoken: it can still be escaped, by not being there. */
+  private names() {
+    for (const v of this.fs) { if (!v.mark) continue; const a = this.fs[v.markBy]; if (v.act === 'dead') { v.mark = v.said = 0; continue; } if (v.mark <= R.letters) { if (!--v.markT) { v.mark--; v.markT = 90; } continue; } if (--v.said > 0) continue; v.mark = 0; this.say('spoken', v);
+      this.blow(a, v, { at: 0, r: 0, dmg: 105, stun: 58, kb: 2, lift: 11, w: .95, sure: true }, 'wrath'); for (const e of this.ents) if (e.k === 'sign' && e.o === a.i) { for (const q of this.fs) if (this.foe(a, q) && q !== v && len(q.x - e.x, q.z - e.z) < 3) this.blow(a, q, { at: 0, ...SHOTS.sign.hit! }, 'm2', e); this.ev.push({ k: 'end', id: e.id, s: 'sign', o: a.i, x: e.x, z: e.z, hitting: true }); e.t = 1e6; } }
+    this.ents = this.ents.filter((e) => e.t < 1e6);
+  }
   /** One blow meets one god. True if it hurt. */
   private blow(a: Fighter, v: Fighter, h: Hit, m: MoveId, e?: Ent): boolean {
     if (v.act === 'dead' || this.wait || this.over >= 0) return false;
@@ -217,20 +248,25 @@ export class Fight {
       if (!h.breaks) { v.div = Math.min(R.divinity, v.div + R.parryPays); this.praise(v, 10); v.act = 'idle'; v.t = 0; v.safe = 10; this.face(v, a.x - v.x, a.z - v.z); this.ev.push({ k: 'parry', a: a.i, v: v.i }); if (!e) { this.start(a, 'stagger'); a.stun = R.stagger; a.leash = 0; a.grip = -1; a.stop = v.stop = 9; a.vx = -a.fx * 5; a.vz = -a.fz * 5; } return false; }
       this.ev.push({ k: 'broken', a: a.i, v: v.i });
     }
-    if (v.leash > R.leash) { v.leash = 0; v.combo = 0; v.safe = R.burstSafe; this.start(v, v.y > 0 ? 'air' : 'idle'); v.vx = v.vz = 0; for (const g of this.fs) if (this.foe(v, g) && len(g.x - v.x, g.z - v.z) < 3 && !g.safe) { const d = Math.max(.1, len(g.x - v.x, g.z - v.z)); g.vx = (g.x - v.x) / d * 13; g.vz = (g.z - v.z) / d * 13; } this.say('burst', v); return false; }
-    const small = h.stun === 0, fall = Math.max(.35, 1 - .05 * v.combo), same = a.last.includes(m), zap = a.god === 'Zeus' && v.volt > 0 && v.voltBy === a.i && (m === 'heavy' || m === 'smite' || (m === 'm1' && !!e)) ? this.spark(a, v) : 0; let dmg = Math.round((h.dmg * this.force(a, v, m, e) + zap) * fall * (this.mode === 'duel' ? 1.15 : 1));
+    if (v.leash > (h.sure ? R.leashWrath : R.leash)) { v.leash = 0; v.combo = 0; v.safe = R.burstSafe; this.start(v, v.y > 0 ? 'air' : 'idle'); v.vx = v.vz = 0; for (const g of this.fs) if (this.foe(v, g) && len(g.x - v.x, g.z - v.z) < 3 && !g.safe) { const d = Math.max(.1, len(g.x - v.x, g.z - v.z)); g.vx = (g.x - v.x) / d * 13; g.vz = (g.z - v.z) / d * 13; } this.say('burst', v); return false; }
+    const small = h.stun === 0, fall = Math.max(.35, 1 - .05 * v.combo), same = a.last.includes(m), high = a.god === 'Ithaqua' && !e && a.y > .3, zap = a.god === 'Zeus' && v.volt > 0 && v.voltBy === a.i && (m === 'heavy' || m === 'smite' || (m === 'm1' && !!e)) ? this.spark(a, v) : 0; let dmg = Math.round((h.dmg * this.force(a, v, m, e) + zap) * fall * (high ? 1 + R.gale * a.rule : 1) * (this.mode === 'duel' ? 1.15 : 1));
     if (!e || !SHOTS[e.k].every) { a.last.push(m); if (a.last.length > 3) a.last.shift(); }
-    if (m !== 'wrath') this.praise(a, dmg * .085 * (same ? .5 : 1));
+    if (m !== 'wrath') this.praise(a, dmg * R.praise * (same ? .5 : 1));
+    if (high) { if (a.rule < 5) { a.rule++; if (a.rule === 5) this.say('rule', a); } else if (h.spike) { a.rule = 0; const q: Ent = { id: this.ids++, k: 'spikes', o: a.i, x: v.x, y: 0, z: v.z, vx: 0, vz: 0, r: SHOTS.spikes.r, t: -6, hit: this.fs.map(() => -999), m: 1 }; this.ents.push(q); this.ev.push({ k: 'shot', id: q.id, s: 'spikes', o: a.i, x: q.x, z: q.z }); } }
+    if (a.god === 'Hastur' && h.w >= .28 && m !== 'wrath') this.write(a, v); this.dread(a, dmg * R.dreadDealt); this.dread(v, dmg * R.dreadTaken);
+    // some things do not stop for a light blow: a charge, once; Cthulhu awake; a body already behind its own fist
+    const now = this.move(v), held = !h.sure && !h.breaks && v.hp > dmg && !v.combo && ((v.act === 'charge' && h.w < .5 && v.guts > 0) || (v.ruleT > 0 && v.god === 'Cthulhu' && h.w < .6) || (!!now?.armor && v.t >= now.armor[0] && v.t < now.armor[1] && h.w < .5)); if (held && v.act === 'charge') v.guts--;
     if (v.god === 'Mars' && v.legion > 0 && !small && m !== 'wrath') { dmg = Math.round(dmg * R.legion.shield); v.legion = Math.max(0, v.legion - R.legion.cost); this.rule('fall', v, v, v.legion); }
-    a.hitN++; a.hitT = 90; v.lastBy = a.i; this.hurt(v, dmg, a.i); this.ev.push({ k: 'hit', a: a.i, v: v.i, x: v.x, y: v.y + 1.1, z: v.z, w: h.w, dmg, m, ent: e?.k, combo: a.hitN }); this.after(a, v, m, e); if (v.act === ('dead' as Act) || small) return true;
+    a.hitN++; a.hitT = 90; v.lastBy = a.i; this.hurt(v, dmg, a.i); this.ev.push({ k: 'hit', a: a.i, v: v.i, x: v.x, y: v.y + 1.1, z: v.z, w: h.w, dmg, m, ent: e?.k, combo: a.hitN, held: held || undefined }); this.after(a, v, m, e); if (v.act === ('dead' as Act) || small) return true; if (held) { const stop = Math.round(2 + 4 * h.w); v.stop = Math.max(v.stop, stop); if (!e) a.stop = Math.max(a.stop, stop); return true; }
     const wt = GODS[v.god].weight, cx = e ? e.x : a.x, cz = e ? e.z : a.z; let dx = v.x - cx, dz = v.z - cz, d = len(dx, dz); if (d < .3) { dx = a.fx; dz = a.fz; d = 1; } if (e && SHOTS[e.k].speed && !SHOTS[e.k].home) { dx = e.vx; dz = e.vz; d = Math.max(.01, len(dx, dz)); }
     const lift = h.lift ?? 0, fly = lift > 7 || h.spike || v.y > .05 || (lift > 0 && h.kb > 8), s = (h.pull ? -Math.min(h.kb, len(v.x - a.x, v.z - a.z) * 4) : h.kb) / wt; v.combo++; if (v.act !== 'hurt' && v.act !== 'fly' && v.act !== 'stagger') v.leash = 0; v.grip = -1;
     this.start(v, fly ? 'fly' : 'hurt'); v.stun = h.stun; v.vx = dx / d * s; v.vz = dz / d * s; if (fly) { v.vy = h.spike && v.y < .4 ? 7 : lift || 4; v.y = Math.max(v.y, .02); } if (!h.pull) this.face(v, -dx, -dz);
     const stop = Math.round(2 + 6 * h.w); v.stop = Math.max(v.stop, stop); if (!e) a.stop = Math.max(a.stop, stop); return true;
   }
+  private dread(f: Fighter, n: number) { if (f.god !== 'Cthulhu' || f.ruleT) return; f.rule = Math.min(100, f.rule + n); if (f.rule >= 100 && f.act !== 'dead') { f.ruleT = R.awake; this.say('rule', f); } }
   private praise(f: Fighter, n: number) { f.worship = Math.min(100, f.worship + n); }
   private hurt(v: Fighter, dmg: number, by: number) {
-    if (by >= 0 && by !== v.i) { if (this.tick - v.byAt[by] > R.credit) v.by[by] = 0; v.by[by] += dmg; v.byAt[by] = this.tick; this.fs[by].dealt += dmg; this.log.push(this.tick, dmg); if (this.log.length > 160) this.log.splice(0, 2); } v.hp -= dmg; if (this.mode === 'practice') v.hp = Math.max(1, v.hp); if (v.hp > 0) return; v.hp = 0;
+    if (by >= 0 && by !== v.i) { if (this.tick - v.byAt[by] > R.credit) v.by[by] = 0; v.by[by] += dmg; v.byAt[by] = this.tick; this.fs[by].dealt += dmg; this.log.push(this.tick, dmg); if (this.log.length > 160) this.log.splice(0, 2); } v.hp -= dmg; if (this.mode === 'practice') v.hp = Math.max(1, v.hp); if (v.hp > 0) { this.praise(v, dmg * R.pity); return; } v.hp = 0;
     let best = by, top = -1; v.by.forEach((n, i) => { if (this.tick - v.byAt[i] <= R.credit && n > top) { top = n; best = i; } }); this.start(v, 'dead'); v.vy = Math.max(v.vy, 5); v.y = Math.max(v.y, .02); v.stop = 14; if (best >= 0) { this.fs[best].souls++; this.fs[best].thirst = 0; } this.ev.push({ k: 'ko', i: v.i, by: best });
     if (this.mode === 'duel') { const w = this.fs.find((f) => f.i !== v.i)!; if (w.souls >= 2) { this.over = w.i; this.ev.push({ k: 'over', by: w.i }); } else { this.wait = 170; this.ev.push({ k: 'round', by: w.i }); } }
   }
@@ -239,7 +275,7 @@ export class Fight {
 
   private loose() {
     for (const e of this.ents) {
-      const s = SHOTS[e.k], o = this.fs[e.o]; e.t++; const arm = s.arm ?? 0; if (e.t === arm && !s.trap) this.ev.push({ k: 'go', id: e.id, s: e.k, o: e.o, x: e.x, z: e.z }); if (s.arm && s.home && e.t < arm - 14) this.chase(e, s.speed!, s.home); if (e.t < arm) continue; if (e.k === 'gate') this.door(e); if (e.k === 'breaker' && e.t % 11 === 2) this.water(e.o, e.x, e.z); if (e.k === 'fissure' && e.t % 13 === 6) this.water(e.o, e.x, e.z); if (s.grow) e.r += s.grow;
+      const s = SHOTS[e.k], o = this.fs[e.o]; e.t++; if (e.t < 0) continue; const arm = s.arm ?? 0; if (e.t === arm && !s.trap) this.ev.push({ k: 'go', id: e.id, s: e.k, o: e.o, x: e.x, z: e.z }); if (s.arm && s.home && e.t < arm - 14) this.chase(e, s.speed!, s.home); if (e.t < arm) continue; if (e.k === 'gate') this.door(e); if (e.k === 'breaker' && e.t % 11 === 2) this.water(e.o, e.x, e.z); if (e.k === 'fissure' && e.t % 13 === 6) this.water(e.o, e.x, e.z); if (s.grow) e.r += s.grow;
       if (s.follow) { e.x = o.x; e.z = o.z; if (o.act === 'dead') e.t = s.life; }
       if (s.speed && !(s.arm && s.home && s.arm > 40)) { this.chase(e, s.speed, s.home ?? 0); if (len(e.x, e.z) > R.arena + (e.k === 'march' ? 4 : 1) && e.t > 12) e.t = s.life; }
       let done = false; for (const v of this.fs) {
@@ -265,6 +301,6 @@ export class Fight {
   }
   private moveOf(e: Ent): MoveId { const m = GODS[this.fs[e.o].god].moves; return (['m1', 'm2', 'm3'] as const).find((k) => m[k].cast?.some((c) => c.k === e.k)) ?? 'wrath'; }
   /** One number for the whole state, to compare two fights. */
-  check() { let h = 7; const add = (n: number) => { h = (Math.imul(h, 31) + Math.floor(n * 1000)) | 0; }; for (const f of this.fs) { add(f.x); add(f.y); add(f.z); add(f.hp); add(f.div); add(f.worship); add(f.t); add(f.legion); add(f.thirst); add(f.volt); } for (const e of this.ents) { add(e.x); add(e.z); add(e.t); } add(this.seed); return h; }
+  check() { let h = 7; const add = (n: number) => { h = (Math.imul(h, 31) + Math.floor(n * 1000)) | 0; }; for (const f of this.fs) { add(f.x); add(f.y); add(f.z); add(f.hp); add(f.div); add(f.worship); add(f.t); add(f.legion); add(f.thirst); add(f.volt); add(f.rule); add(f.mark); } for (const e of this.ents) { add(e.x); add(e.z); add(e.t); } add(this.seed); return h; }
 }
 export const free = (a: Act) => ACTS_FREE.has(a);
