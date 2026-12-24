@@ -12,4 +12,5 @@
 | Drawn effects in `tn/` | [TsubuNova](https://github.com/HarukiExplorer/tsubunova) by HarukiExplorer, MIT licence (`client/public/tn/LICENSE`) |
 | Stone textures in `env/` | [Poly Haven](https://polyhaven.com), CC0 |
 | Sounds in `sfx/` | Recorded, none generated. Epidemic Sound and Freesound CC0. Each file has the same name as in Elder Front, where `tools/sfx.md` lists every source |
-| Animation | Written by hand in `client/poses.ts` |
+| Animation | Written by hand in `client/poses.ts` and `client/pantheon.ts` |
+| Mountain, sea monster, doors, scales, legionaries, wolf, lioness, coffin, sun and the other things the six gods call up | Built in code in `client/forms.ts` and `client/miracles.ts`. No files, nothing taken from elsewhere |

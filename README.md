@@ -1,6 +1,6 @@
 # The Battle of the Gods
 
-Arena fighter for 1 to 4 players in the browser. First trial: the Great Old Ones.
+Arena fighter for 1 to 4 players in the browser. Ten gods: Zeus, Poseidon, Mars, Janus, Anubis, Sekhmet, Cthulhu, Nyarlathotep, Hastur and Ithaqua.
 
 ```bash
 npm install

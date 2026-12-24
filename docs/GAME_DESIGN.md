@@ -4,7 +4,7 @@ Arena fighter for 2 to 4 friends. Greek, Roman and Egyptian gods. Runs in the br
 
 Art direction, asset list and ChatGPT prompts are in [ART_ASSETS.md](ART_ASSETS.md).
 
-**Where it stands:** the first playable fight exists, with four Great Old Ones from Elder Front as test fighters. See [section 11](#11-build-order) for what is in and what is not. Numbers marked *built* are the ones in `src/sim/data.ts`; the rest are starting values. No human playtest yet, only computers fighting each other.
+**Where it stands:** the first playable fight exists, with ten gods: the six of the launch roster and four Great Old Ones from Elder Front. See [section 11](#11-build-order) for what is in and what is not. Numbers marked *built* are the ones in `src/sim/data.ts`; the rest are starting values. No human playtest yet, only computers fighting each other.
 
 ## 1. The game in one page
 
@@ -213,16 +213,18 @@ Models from Elder Front, already rigged. They let us test the fight before any n
 
 | God | Plays like | Miracles | Wrath | Wins against the others* |
 |---|---|---|---|---|
-| **Cthulhu**, green | Slow, huge, long reach. The easy one | The Deep Rises (a wave), Grasp of R'lyeh (holds you), Bad Dreams (a blast all round) | R'lyeh Rises: stones, then the sea | 51% |
-| **Nyarlathotep**, indigo and red | Quick trickster. The hard one | The Red Tongue (drags you in), A Thousand Masks (appears behind you), Hole in the World | The Court of Azathoth: everything is pulled in | 52% |
-| **Hastur**, yellow | Fights from afar, owns the ground | Tatters of the King (a fan of rags), The Yellow Sign (a trap), Mists of Hali | Carcosa Comes: nine falling stars | 47% |
-| **Ithaqua**, ice blue | Fast, at home in the air | White Silence (a gale), Taken Up (carries you off), Footfall | The Long Cold: three storms that hunt | 51% |
+| **Cthulhu**, green | Slow, huge, long reach. The easy one | The Deep Rises (a wave), Grasp of R'lyeh (holds you), Bad Dreams (a blast all round) | R'lyeh Rises: stones, then the sea | 50% |
+| **Nyarlathotep**, indigo and red | Quick trickster. The hard one | The Red Tongue (drags you in), A Thousand Masks (appears behind you), Hole in the World | The Court of Azathoth: everything is pulled in | 51% |
+| **Hastur**, yellow | Fights from afar, owns the ground | Tatters of the King (a fan of rags), The Yellow Sign (a trap), Mists of Hali | Carcosa Comes: nine falling stars | 53% |
+| **Ithaqua**, ice blue | Fast, at home in the air | White Silence (a gale), Taken Up (carries you off), Footfall | The Long Cold: three storms that hunt | 48% |
 
-*Computer against computer, all pairings, `npm run balance`. It shows nobody is broken, not who is best in human hands.
+*Computer against computer, 200 fights for each of the 45 pairings, `npm run balance`. It shows nobody is broken, not who is best in human hands.
 
 Not ready yet: **Shub-Niggurath** (her model has no arms to fight with, so she needs her own way of moving). **Tsathoggua, Rhan-Tegoth and Yog-Sothoth** are in the Cthulhu Wars project and could follow.
 
-### Launch roster: six
+### Launch roster: six *(built, except the True Forms)*
+
+Rules, Miracles, Wraths, models, animation and effects are in the game. Wins against all the others, counted the same way: **Zeus 50%, Poseidon 49%, Mars 48%, Janus 51%, Anubis 51%, Sekhmet 50%.** Each god's rule has its own meter under the health bar.
 
 Each god has one **rule** nobody else has. Learning a god means learning that rule.
 
@@ -402,14 +404,13 @@ Each step ends with something you can play, and a question to answer before goin
 
 | Step | What gets built | Move on when |
 |---|---|---|
-| **1. First fight** *(built, needs people)* | Four Great Old Ones instead of grey capsules. Movement, Light, Heavy, Smite, launcher, air string, dash, Blink, Aegis, Miracles, Wraths, computer opponents at three levels, Duel, War and Practice. Up to four on one machine with gamepads | You keep saying "one more" |
+| **1. First fight** *(built, needs people)* | Ten gods instead of grey capsules. Movement, Light, Heavy, Smite, launcher, air string, dash, Blink, Aegis, Miracles, Wraths, computer opponents at three levels, Duel, War and Practice. Up to four on one machine with gamepads | You keep saying "one more" |
 | **2. Four players properly** *(War mode works; the rest is to do)* | Hubris, Sparks and Ascension, Twilight, Alliance | Being ganged up on feels exciting instead of unfair |
 | **3. Online** | Rollback, room links. The simulation already repeats exactly, which this needs | A match with a friend in another house feels like the same room |
-| **4. The slice** | **Zeus and Anubis** and the **Giza** arena, finished: models, animation, effects, Wraths, sound | Someone who has never seen it says "what the hell" |
-| **5. Launch roster** | Poseidon, Mars, Janus, Sekhmet, then Rome and Olympus | Nobody agrees on who the best god is |
+| **4. The slice** *(gods built, Giza to do)* | **Zeus and Anubis** and the **Giza** arena, finished: models, animation, effects, Wraths, sound | Someone who has never seen it says "what the hell" |
+| **5. Launch roster** *(gods built, arenas to do)* | Poseidon, Mars, Janus, Sekhmet, then Rome and Olympus | Nobody agrees on who the best god is |
 | **6. Second wave** | Six more gods, joint Wraths | |
 
-Your art work for step 4 can start now, alongside steps 2 and 3. Zeus and Anubis go first because they are opposites: bright and dark, ranged and close, human and animal head. If the art pipeline handles those two, it handles the rest.
 
 ## 12. Left out on purpose
 
