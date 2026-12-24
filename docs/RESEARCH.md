@@ -6,6 +6,19 @@ Second round of research, December 2026. The first round is in [GAME_DESIGN.md, 
 
 **How far to trust this.** I read about these games, I did not play them. Points marked † come from search excerpts, because the full page would not open. The numbers about our own game come from scripted players, not people (`npm run beginner`). They show what the rules do. They cannot show whether it is fun.
 
+> **Built since this was written:** Package A, and 1 to 3 of Package B. What follows describes the game *before* that, and is kept as the reason for the changes. Measured the same way:
+>
+> | | Before | Now |
+> |---|---|---|
+> | Only pressing Light, against a Normal computer | wins 92% | wins 43% |
+> | Only pressing Heavy, against a Normal computer | wins 0% | wins 38% |
+> | Pressing at random, first Wrath ready | 38 s | 22 s |
+> | Wraths each in a match | 0.6 | 1.2 |
+> | Raising Aegis 15 frames after a Heavy begins | too late | works against all four |
+> | Random against random, longest helpless stretch | 4.1 s | 5.1 s |
+>
+> The last line got worse and needs watching. Only holding Smite still wins 2%. Still missing: Sparks and Ascension, an arena that takes part, and playing from separate homes.
+
 ## The short answer
 
 Our controls are already simple enough. Someone pressing random buttons gets something for it. What we lack is everything around that:
