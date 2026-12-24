@@ -9,15 +9,15 @@ def coarse(fn,st=8): # a smooth offset field, worked out every few pixels
     gx,gy=np.meshgrid(np.arange(0,W+st,st),np.arange(0,H+st,st));o=fn(np.c_[gx.ravel(),gy.ravel()].astype(float)).reshape(*gx.shape,2).astype(np.float32)
     return lambda p:remap(o,p[:,0]/st,p[:,1]/st,cv2.INTER_LINEAR)
 def bake(g,size=2048):
-    d=np.load(f'{S}gen/{g}-rig.npz');c=G[g];P,f=d['P'],d['f'];px=d['px'];head=d['head'];hh,foot,cx=float(d['hh']),float(d['foot']),float(d['cx']);refs=json.loads(str(d['refs']))
+    d=np.load(f'{S}gen/{g}-hand.npz');c=G[g];P,f=d['P'],d['f'];px=d['px'];head=d['head'];hh,foot,cx=float(d['hh']),float(d['foot']),float(d['cx']);refs=json.loads(str(d['refs']))
     n=vnorm(P.astype(np.float32),f);e=np.vstack([f[:,[0,1]],f[:,[1,2]],f[:,[2,0]]]);LL=coo_matrix((np.ones(len(e)*2),(np.r_[e[:,0],e[:,1]],np.r_[e[:,1],e[:,0]])),shape=(len(P),)*2).tocsr();LL.data[:]=1;ns=n.copy()
     for i in range(8): ns=np.where((head|(i<3))[:,None],ns+LL@ns/np.asarray(LL.sum(1)).ravel()[:,None],ns);ns/=np.linalg.norm(ns,axis=1,keepdims=True)+1e-9
     at=xatlas.Atlas()
-    fh=head[f].all(1);sc=np.where(head,c.get('headres',1.7),1.)[:,None]
+    fh=head[f].all(1);hnd=d['hand'];sc=np.where(head,c.get('headres',1.7),np.where((hnd==1)|(hnd==2),1.9,1.))[:,None]
     at.add_mesh((P*sc).astype(np.float32),f.astype(np.uint32),n.astype(np.float32));co=xatlas.ChartOptions();co.max_cost=4.;co.max_iterations=1;po=xatlas.PackOptions();po.resolution=size;po.padding=3;po.bilinear=True;po.create_image=False;at.generate(co,po)
     vm,F,uv=at[0];F=F.astype(np.int32);log('unwrapped',len(vm),'charts',at.chart_count,at.width,at.height)
     uvp=np.c_[uv*size,np.zeros(len(uv))].astype(np.float32);_,fi,bc=rast(uvp,F,size,size);on=fi>=0;t=F[fi[on]];b=bc[on];w=np.c_[1-b.sum(1),b][...,None]
-    X=(P[vm][t]*w).sum(1);Nn=(n[vm][t]*w).sum(1);Nn/=np.linalg.norm(Nn,axis=1,keepdims=True)+1e-9;Q=(px[vm][t]*w).sum(1);Hd=head[vm][t[:,0]];cl=d['cloth'][vm][t[:,0]]
+    X=(P[vm][t]*w).sum(1);Nn=(n[vm][t]*w).sum(1);Nn/=np.linalg.norm(Nn,axis=1,keepdims=True)+1e-9;Q=(px[vm][t]*w).sum(1);Hd=head[vm][t[:,0]];cl=d['cloth'][vm][t[:,0]];Hn=hnd[vm][t].max(1);Hn[(hnd[vm][t]==0).any(1)&(Hn>0)]=0;QF=(d['HF'][vm][t]*w).sum(1);QB=(d['HB'][vm][t]*w).sum(1)
     col=np.zeros((len(X),3));tot=np.zeros(len(X));up=np.c_[px[:,0],-px[:,1],px[:,2]] # y up pixels
     A=alpha(f'{g}-FRONT');inks=np.zeros(len(X));isH=np.zeros(len(X),bool)
     if 'hair' in c: isH=Hd&(~cv2_poly(c['face'],Q[:,:2])|((Q[:,2]<np.median(px[head,2])+c.get('facez',0))&(Q[:,1]<c.get('jaw',130)*K)))
@@ -52,11 +52,18 @@ def bake(g,size=2048):
         for y0,y1,ok_ in c.get('legsonly',[]): # what hangs in front of the legs must not print on them
             w_*=np.where(~Hd&(cl<.5)&(Q[:,1]>y0*K)&(Q[:,1]<y1*K),remap(cv2.erode(ok_(rgb).astype(np.float32),np.ones((5,5))),mx,my,cv2.INTER_LINEAR)>.5,1.)
         inks+=nk*w_**3;w_=w_**3*(c.get('viewgain',{}).get(view,1.));col+=sam.reshape(-1,3)*w_[:,None];tot+=w_
-    ok=tot>.02;col[ok]/=tot[ok,None];log('painted directly',round(ok.mean(),3))
+    tot0=tot.copy();ok=tot>.02;col[ok]/=tot[ok,None];tot[ok]=1;log('painted directly',round(ok.mean(),3))
+    # hands: palm from the front drawing, knuckles and nails from the back one, both read a little inside their ink outline
+    hm_=(Hn==1)|(Hn==2)
+    if hm_.any():
+        def rd(view,q):
+            im=alpha(f'{g}-{view}').astype(np.float32);ins=cv2.distanceTransform((im[...,3]>200).astype(np.uint8),cv2.DIST_L2,5)>c.get('handink',6);_,(iy,ix_)=nd.distance_transform_edt(~ins,return_indices=True);return remap(im[iy,ix_][...,:3],q[:,0]-.5,q[:,1]-.5,cv2.INTER_CUBIC).reshape(-1,3)
+        kf=ss(-.3,.1,Nn[hm_][:,2])[:,None];col[hm_]=rd('FRONT',QF[hm_])*kf+rd('BACK',QB[hm_])*(1-kf);tot[hm_]=1;inks[hm_]=1
+    col[Hn==3]=(26,22,24);tot[Hn==3]=1;inks[Hn==3]=1
     # unseen places take the paint of the nearest seen place that faces the same way
     st=np.array([1,2.2,1.6]);kind=Hd.astype(int)+isH
     for i,m_ in enumerate(ruled): kind[m_]=3+i
-    clean=inks/np.maximum(tot,1e-9)<.15 # and never from an ink line
+    ok=tot>.02;clean=(inks/np.maximum(tot0,1e-9)<.15)&(Hn==0) # and never from an ink line
     for hd in range(3+len(ruled)):
         a_=np.where(ok&(kind==hd)&clean)[0];b_=np.where(~ok&(kind==hd))[0]
         if hd==0 and 'lining' in c: # the inside of a coat and the trousers are never the colour of the trim
@@ -81,11 +88,11 @@ def idle(names,c,n=25,T=1.5):
         o[sd+'_Upperarm']=[R(1.5*b,0,-m*(low-.8*b)) for b in br]
         o[sd+'_Forearm']=[R(-8-1.2*b,0,0)*tws(o['ax'+sd] if 'ax'+sd in o else np.array([m*.4,-.9,0]),m*tw*.55) for b in s(2,.08)]
         o[sd+'_Hand']=[R(-2-1.5*b,0,0)*tws(np.array([m*.4,-.9,0]),m*tw*.45) for b in s(2,.14)]
-        o[sd+'_Mid1']=[R(0,0,0)*Ro.from_rotvec(np.radians(-(14+3*b))*np.array([1.,0,0])) for b in s(2,.2)];o[sd+'_Mid2']=[Ro.from_rotvec(np.radians(-(18+3*b))*np.array([1.,0,0])) for b in s(2,.24)]
+
     hip=np.c_[.004*s(1),.0025*(s(2,.05)),0*tt]
     return tt*T,o,hip
 def glb(g,out,q=88,tex=2048):
-    d=np.load(f'{S}gen/{g}-rig.npz');u=np.load(f'{S}gen/{g}-uv.npz');vm,F,uv,n=u['vm'],u['F'],u['uv'],u['n'];names=[str(x) for x in d['names']];jo,par=d['j'],d['par'];c=G[g]
+    d=np.load(f'{S}gen/{g}-hand.npz');u=np.load(f'{S}gen/{g}-uv.npz');vm,F,uv,n=u['vm'],u['F'],u['uv'],u['n'];names=[str(x) for x in d['names']];jo,par=d['j'],d['par'];c=G[g]
     buf=bytearray();bv=[];ac=[]
     def add(a,typ,ct,tg=None,mm=False):
         while len(buf)%4: buf.append(0)
@@ -94,6 +101,13 @@ def glb(g,out,q=88,tex=2048):
         ac.append(x);return len(ac)-1
     fl=np.float32;P=d['P'][vm].astype(fl);w8=np.round(d['w'][vm]*65535).astype(np.int64);w8[:,0]+=65535-w8.sum(1)
     at={'POSITION':add(P,'VEC3',5126,34962,True),'NORMAL':add(n.astype(fl),'VEC3',5126,34962),'TEXCOORD_0':add(uv.astype(fl),'VEC2',5126,34962),'JOINTS_0':add(d['jt'][vm].astype(np.uint8),'VEC4',5121,34962),'WEIGHTS_0':add((d['w'][vm]/d['w'][vm].sum(1,keepdims=True)).astype(fl),'VEC4',5126,34962),'_SOFT':add(d['soft'][vm].astype(fl),'SCALAR',5126,34962),'_SWAY':add(d['sway'][vm].astype(fl),'SCALAR',5126,34962)}
+    # how much ink outline each spot may carry: none down in a fold, where it would stab out through the other side
+    P0=d['P'].astype(float);f0=d['f'];n0=vnorm(d['P'].astype(np.float32),f0);tr=cKDTree(P0);ink=np.ones(len(P0))
+    for l_ in(.004,.007,.011): q_=P0+n0*l_;r_,i_=tr.query(q_,k=4);in_=(np.einsum('ijk,ijk->ij',q_[:,None]-P0[i_],n0[i_])<-.0003)&(np.einsum('ik,ijk->ij',n0,n0[i_])<.2);ink=np.minimum(ink,np.where(in_.any(1),{.004:.0,.007:.15,.011:.5}[l_],1.))
+    e_=np.vstack([f0[:,[0,1]],f0[:,[1,2]],f0[:,[2,0]]]);L_=coo_matrix((np.ones(len(e_)*2),(np.r_[e_[:,0],e_[:,1]],np.r_[e_[:,1],e_[:,0]])),shape=(len(P0),)*2).tocsr();L_.data[:]=1;dg_=np.maximum(np.asarray(L_.sum(1)).ravel(),1)
+    for _ in range(3): ink=np.minimum(ink,.5*ink+.5*(L_@ink)/dg_)
+    h_=d['hand'];ink=np.where((h_==1)|(h_==2),np.minimum(ink,.72),ink);print('outline thinned on',round(float((ink<.6).mean()),3))
+    at['_INK']=add(ink[vm].astype(fl),'SCALAR',5126,34962)
     ind=add(F.reshape(-1).astype(np.uint32),'SCALAR',5125,34963);ib=np.tile(np.eye(4,dtype=fl),(len(names),1,1));ib[:,3,:3]=-jo;ibm=add(ib.reshape(-1,16),'MAT4',5126)
     nodes=[{'name':x,'translation':(jo[i]-(jo[par[i]] if par[i]>=0 else 0)).tolist(),'children':[k for k in range(len(names)) if par[k]==i]} for i,x in enumerate(names)]
     for x in nodes:
@@ -111,7 +125,7 @@ def glb(g,out,q=88,tex=2048):
         'materials':[{'name':g,'pbrMetallicRoughness':{'baseColorTexture':{'index':0},'metallicFactor':0,'roughnessFactor':.9}}],'textures':[{'sampler':0,'extensions':{'EXT_texture_webp':{'source':0}}}],'images':[{'mimeType':'image/webp','bufferView':len(bv)-1}],'samplers':[{'magFilter':9729,'minFilter':9987}],'animations':[{'name':'Idle','samplers':sa,'channels':ch}],'accessors':ac,'bufferViews':bv,'buffers':[{'byteLength':len(buf)}]}
     j=json.dumps(js,separators=(',',':')).encode();j+=b' '*(-len(j)%4);open(out,'wb').write(struct.pack('<III',0x46546C67,2,28+len(j)+len(buf))+struct.pack('<II',len(j),0x4E4F534A)+j+struct.pack('<II',len(buf),0x004E4942)+bytes(buf));log('wrote',out,len(buf)>>10,'KB')
 def shot(g,out,size=900,zoom=None):
-    d=np.load(f'{S}gen/{g}-rig.npz');u=np.load(f'{S}gen/{g}-uv.npz');T=np.asarray(Image.open(f'{S}gen/{g}-tex.png')).astype(float);v=d['P'][u['vm']];o=[]
+    d=np.load(f'{S}gen/{g}-hand.npz');u=np.load(f'{S}gen/{g}-uv.npz');T=np.asarray(Image.open(f'{S}gen/{g}-tex.png')).astype(float);v=d['P'][u['vm']];o=[]
     for yaw in (0,40,90,180,270):
         a=np.radians(yaw);R3=np.array([[np.cos(a),0,-np.sin(a)],[0,1,0],[np.sin(a),0,np.cos(a)]]);q=v@R3.T;n=u['n']@R3.T;y0,y1=(0,1) if not zoom else zoom;k=size*.94/(y1-y0);w=int(size*(.75 if not zoom else .95))
         z,i,b=rast(np.c_[q[:,0]*k+w/2,size*.97-(q[:,1]-y0)*k,q[:,2]*k],u['F'],w,size);m=i>=0;t=u['F'][i[m]];bb=np.c_[1-b[m].sum(1),b[m]][...,None];uvp=(u['uv'][t]*bb).sum(1)*len(T);nn=(n[t]*bb).sum(1);L=.8+.2*ss(-.1,.5,nn@[.4,.5,.75])
@@ -120,4 +134,6 @@ def shot(g,out,size=900,zoom=None):
 if __name__=='__main__':
     g=sys.argv[1]
     if 'bake' in sys.argv: main(g)
+    if 'glb' in sys.argv: glb(g,f'{S}gen/{g}.glb');sys.exit()
+    import hands;hands.graft(g)
     bake(g);shot(g,f'{S}gen/{g}-paint.jpg');shot(g,f'{S}gen/{g}-face.jpg',560,(.72,1.0));glb(g,f'{S}gen/{g}.glb')

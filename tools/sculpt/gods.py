@@ -5,7 +5,7 @@ grey=lambda c:(c.min(-1)>98)&(c.max(-1)-c.min(-1)<42)
 # where each head is cut from its body, on the 600x900 sheet (front view; the back outline uses the same x)
 def locks(c): r,g,b=[c[...,i].astype(int) for i in range(3)];return (b<r+6)&(((c.max(-1)<135)&(r-g<44))|((r-b>70)&(r-g<78)&(g>88)&(r-g<.62*(g-b)+22))) # brown and gold; not navy, cream, skin or coral
 G={
-'ZEUS':dict(lining=(440,790),lap=13,beard=[(160,108),(440,108),(440,260),(160,260)],crop=(262,0,510),neck=190,long=True,hairsoft=.5,skull=.06,jaw=205,facez=-40,calm=6,legs=655,legsonly=[(560,760,notgold)],hair=grey,face=[(225,62),(382,62),(386,158),(432,172),(432,420),(165,420),(165,152),(218,140)],
+'ZEUS':dict(cuff='R',lining=(440,790),lap=13,beard=[(160,108),(440,108),(440,260),(160,260)],crop=(262,0,510),neck=190,long=True,hairsoft=.5,skull=.06,jaw=205,facez=-40,calm=6,legs=655,legsonly=[(560,760,notgold)],hair=grey,face=[(225,62),(382,62),(386,158),(432,172),(432,420),(165,420),(165,152),(218,140)],
   front=[(150,-9),(450,-9),(450,140),(425,165),(372,165),(350,262),(255,262),(235,165),(222,134),(150,134)],
   back=[(150,-9),(450,-9),(450,140),(400,175),(372,220),(325,280),(275,280),(240,222),(226,140),(150,134)]),
 'SEKHMET':dict(crop=(240,0,520),neck=185,long=True,hairsoft=.55,skull=.05,legs=470,sidecloth=1.1,hair=red,jaw=215,facez=-40,calm=8,tail=True,rules=[(lambda X:(X[:,2]<-.23)&(X[:,1]>.38)&(X[:,1]<.66),lambda c:(c[...,1]>85)&(c[...,2]<150)&(c[...,0].astype(int)-c[...,1]<110)&(c[...,0]>140))],
@@ -14,12 +14,12 @@ G={
   back=[(130,-9),(450,-9),(450,200),(400,220),(350,255),(300,265),(250,255),(205,220),(150,212),(130,205)]),
 'ANUBIS':dict(crop=(312,0,400),neck=165,hairsoft=0,legs=462,sidecloth=1.1,ink=24,lining=(440,790),static=lambda x,y,z:(y>112)&((np.abs(x-300)>40)|(z<-10)|(y>172)),
   front=[(190,-9),(410,-9),(410,150),(375,175),(345,200),(300,215),(255,200),(225,175),(190,150)],back=[(190,-9),(410,-9),(410,150),(370,185),(300,215),(230,185),(190,150)]),
-'MARS':dict(bits=.02,close=5,shave=(292,62,340,118,7),rules=[(lambda X:(X[:,2]<-.055)&(X[:,1]>.5)&(X[:,1]<.86)&(np.abs(X[:,0])<.11),lambda c:c[...,0].astype(int)-c[...,1]>85)],crop=(330,0,360),neck=160,hairsoft=.25,legs=470,sidecloth=1.1,ink=30,static=lambda x,y,z:(y>150)&(z>-46),plume=lambda x,y,z:(z<-50)&(y<430)&(np.abs(x-300)<95),
+'MARS':dict(cuff='LR',bits=.02,close=5,shave=(292,62,340,118,7),rules=[(lambda X:(X[:,2]<-.055)&(X[:,1]>.5)&(X[:,1]<.86)&(np.abs(X[:,0])<.11),lambda c:c[...,0].astype(int)-c[...,1]>85)],crop=(330,0,360),neck=160,hairsoft=.25,legs=470,sidecloth=1.1,ink=30,static=lambda x,y,z:(y>150)&(z>-46),plume=lambda x,y,z:(z<-50)&(y<430)&(np.abs(x-300)<95),
   front=[(225,-9),(375,-9),(375,120),(352,150),(330,172),(300,182),(270,172),(248,150),(225,120)],back=[(225,-9),(375,-9),(375,120),(345,160),(255,160),(225,120)]),
 'POSEIDON':dict(beard=[(190,138),(425,138),(425,280),(190,280)],zc=92,rules=[(lambda X:(X[:,2]<-.105)&(X[:,1]>.25)&(X[:,1]<.5)&(np.abs(X[:,0])<.2),lambda c:c[...,2].astype(int)>c[...,0].astype(int)+8)],bits=.01,close=3,calm=6,hair=locks,facez=-30,jaw=150,face=[(264,56),(336,56),(344,112),(330,165),(324,262),(255,262),(228,125),(256,112)],crop=(262,8,560),neck=190,long=True,hairsoft=.5,skull=.05,legs=470,sidecloth=1.1,ink=36,
   front=[(140,-9),(485,-9),(485,250),(430,250),(375,185),(362,250),(318,250),(300,200),(250,185),(232,190),(175,195),(140,150)],
   back=[(140,-9),(485,-9),(485,250),(400,290),(300,320),(200,290),(165,250),(140,200)]),
-'JANUS':dict(bits=.02,close=4,calm=8,rules=[
+'JANUS':dict(cuff='LR',bits=.02,close=4,calm=8,rules=[
    (lambda X:(X[:,1]<.40)&(X[:,0]<-.005)&(X[:,2]>-.1),lambda c:(c.max(-1)<135)|(c[...,0].astype(int)-c[...,2]>70)),
    (lambda X:(X[:,1]<.33)&(X[:,0]>.005)&(X[:,2]>-.1)&(X[:,0]<.17),lambda c:(c.max(-1)>165)|(c.max(-1)<34)|(c[...,0].astype(int)-c[...,2]>70))],crop=(320,10,360),neck=160,hairsoft=.2,legs=450,sidecloth=1.1,ink=24,static=lambda x,y,z:(y>112)&((np.abs(x-300)>36)|(y>140)),
   front=[(195,-9),(392,-9),(392,150),(345,170),(300,180),(255,170),(195,150)],back=[(195,-9),(392,-9),(392,150),(345,170),(300,180),(255,170),(195,150)]),
