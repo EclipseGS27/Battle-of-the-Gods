@@ -4,6 +4,7 @@ from build import *;import xatlas
 from scipy.spatial.transform import Rotation as Ro
 def remap(im,x,y,how): # OpenCV takes at most 32767 to a row
     n=len(x);h=-(-n//16384);px=lambda v:np.pad(v,(0,h*16384-n)).reshape(h,16384).astype(np.float32);r=cv2.remap(im,px(x),px(y),how);return r.reshape(h*16384,*r.shape[2:])[:n]
+nd_ok=lambda c:c[:,2]-c[:,0]<30 # not gold (blue, green, red)
 def coarse(fn,st=8): # a smooth offset field, worked out every few pixels
     gx,gy=np.meshgrid(np.arange(0,W+st,st),np.arange(0,H+st,st));o=fn(np.c_[gx.ravel(),gy.ravel()].astype(float)).reshape(*gx.shape,2).astype(np.float32)
     return lambda p:remap(o,p[:,0]/st,p[:,1]/st,cv2.INTER_LINEAR)
@@ -44,7 +45,7 @@ def bake(g,size=2048):
         sam=remap(im[...,:3],mx-.5,my-.5,cv2.INTER_CUBIC)
         w_=ss(.12,.55,ax)*seen*~edge*ss(3.,6.,inn)
         if side: w_*=np.where(Hd,c.get('sidehead',1.),(y>yl+15)*.8*(cl<c.get('sidecloth',.05)))*ss(.45,.8,ax)
-        rgb=im[...,2::-1];ink=(im[...,:3].max(-1)<58);nk=remap(cv2.GaussianBlur(ink.astype(np.float32),(0,0),1.5),mx,my,cv2.INTER_LINEAR)
+        rgb=im[...,2::-1];ink=(im[...,:3].max(-1)<c.get('ink',58));nk=remap(cv2.GaussianBlur(ink.astype(np.float32),(0,0),1.5),mx,my,cv2.INTER_LINEAR)
         if 'hair' in c: # hair takes only hair colour
             hm=(c['hair'](rgb)&(a>200)).astype(np.uint8);hm=cv2.morphologyEx(cv2.morphologyEx(hm,cv2.MORPH_OPEN,np.ones((3,3))),cv2.MORPH_CLOSE,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(9,9)));w_*=np.where(isH,remap(hm.astype(np.float32),mx,my,cv2.INTER_LINEAR)>.5,1.)
         for m_,(_,ok_) in zip(ruled,c.get('rules',[])): w_*=np.where(m_,remap(cv2.erode(ok_(rgb).astype(np.float32),np.ones((3,3))),mx,my,cv2.INTER_LINEAR)>.5,1.)
@@ -58,6 +59,8 @@ def bake(g,size=2048):
     clean=inks/np.maximum(tot,1e-9)<.15 # and never from an ink line
     for hd in range(3+len(ruled)):
         a_=np.where(ok&(kind==hd)&clean)[0];b_=np.where(~ok&(kind==hd))[0]
+        if hd==0 and 'lining' in c: # the inside of a coat and the trousers are never the colour of the trim
+            y0,y1=c['lining'];in_=(Q[b_,1]>y0*K)&(Q[b_,1]<y1*K);bb_=b_[in_];b_=b_[~in_];aa_=a_[nd_ok(col[a_])&(Q[a_,1]>y0*K-20)&(Q[a_,1]<y1*K+20)][::3];r,i=cKDTree(np.c_[X[aa_]*st,Nn[aa_]*.02]).query(np.c_[X[bb_]*st,Nn[bb_]*.02],k=6,workers=-1);wq=1/(r+1e-4)**2;col[bb_]=(col[aa_][i]*wq[...,None]).sum(1)/wq.sum(1)[:,None]
         if len(b_) and len(a_):
             a_=a_[::3];tr=cKDTree(np.c_[X[a_]*st,Nn[a_]*.05]);r,i=tr.query(np.c_[X[b_]*st,Nn[b_]*.05],k=6,workers=-1);wq=1/(r+1e-4)**2;col[b_]=(col[a_][i]*wq[...,None]).sum(1)/wq.sum(1)[:,None]
     T=np.zeros((size,size,3),np.float32);T[on]=col.clip(0,255);_,(iy,ix_)=nd.distance_transform_edt(~on,return_indices=True);T=T[iy,ix_];im=Image.fromarray(T[...,::-1].astype(np.uint8));im.save(f'{S}gen/{g}-tex.png')

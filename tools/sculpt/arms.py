@@ -3,7 +3,7 @@ import sys;sys.path.insert(0,__import__('os').path.dirname(__import__('os').path
 from build import *;from skimage.measure import marching_cubes
 # file: drawing, box in the drawing (0..1), turn (the top of the drawing must end up +y), length in god heights, grip (0..1 of the length from the top), triangles, thickest half depth as part of the length, how round
 A={
-'Zeus-weapon':('ZEUS-WEAPON',None,0,1.12,.5,6000,.013,1.),'Anubis-weapon':('ANUBIS-WEAPON',None,0,1.0,.45,9000,.035,1.),'Poseidon-weapon':('POSEIDON-WEAPON',None,0,1.15,.5,8000,.05,1.),
+'Zeus-weapon':('ZEUS-WEAPON',None,0,1.12,.5,6000,.013,1.),'Anubis-weapon':('ANUBIS-WEAPON',None,0,1.0,.42,9000,.024,1.),'Poseidon-weapon':('POSEIDON-WEAPON',None,0,1.15,.5,8000,.05,1.),
 'Mars-weapon':('MARS-WEAPON-B',None,1,1.2,.5,6000,.014,1.),'Mars-shield':('MARS-WEAPON-A',None,0,.66,.5,6000,.026,.75),'Janus-weapon':('JANUS-WEAPON',None,1,1.1,.55,8000,.018,1.),
 'Sekhmet-claw':('SEKHMET-WEAPON-A',(0,0,1,.5),1,.46,.62,7000,.12,1.),'Sekhmet-ring':('SEKHMET-WEAPON-B',None,0,.5,.98,9000,.028,1.)}
 def make(n):

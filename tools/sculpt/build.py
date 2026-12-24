@@ -113,6 +113,11 @@ def main(g):
     ee=np.sort(e,1);_,ei,ec=np.unique(ee[:,0].astype(np.int64)*len(vv)+ee[:,1],return_inverse=True,return_counts=True);free=np.ones((len(vv),1));free[ee[ec[ei]==1]]=0
     for _ in range(c.get('calm',4)):
         for u in (.5,-.53): vv=vv+u*free*((L@vv)/dg-vv)
+    # and quite flat across the seam itself
+    def rim(poly):
+        im=np.zeros((H,W),np.uint8);cv2.fillPoly(im,[(np.array(poly)*K).astype(np.int32)],255);d=np.abs(cv2.distanceTransform(im,cv2.DIST_L2,5)-cv2.distanceTransform(255-im,cv2.DIST_L2,5));q_=np.clip(vv[:,:2].astype(int),0,[W-1,H-1]);return ss(34,10,d[q_[:,1],q_[:,0]])
+    ws=np.where(vv[:,2]>zs,rim(PF),rim(PB))[:,None]*(vv[:,1:2]>c.get('zipy',112)*K)*c.get('iron',1.)
+    for _ in range(25): dz=(L@vv)/dg-vv;dz[:,:2]*=.2;vv=vv+.6*ws*free*dz
     vv=vv.astype(np.float32);P=np.c_[(vv[:,0]-cx)/hh,(foot-vv[:,1])/hh,vv[:,2]/hh].astype(np.float32);log('joined',len(ff),'triangles')
     # ---- skeleton
     fb=np.c_[(full[0][:,0]-cx)/hh,(foot-full[0][:,1])/hh,full[0][:,2]/hh].astype(np.float32)
@@ -166,6 +171,7 @@ def main(g):
     # collar and bare chest that came along with the head stay with the body
     kc=np.zeros(len(P))
     if c.get('collar'): kc=collar(P,c,m,cx,foot,hh)*(vv[:,2]>c.get('collarz',-1e4))
+    if 'static' in c: kc=np.maximum(kc,c['static'](vv[:,0]/K,vv[:,1]/K,vv[:,2]/K).astype(float))
     if 'hair' in c and 'beard' in c:
         hm=c['hair'](af[...,2::-1]).astype(np.uint8);hm=cv2.morphologyEx(cv2.morphologyEx(hm,cv2.MORPH_OPEN,np.ones((5,5))),cv2.MORPH_CLOSE,np.ones((11,11)));dh=cv2.distanceTransform(1-hm,cv2.DIST_L2,5);xi=np.clip(vv[:,0].astype(int),0,W-1);yi=np.clip(vv[:,1].astype(int),0,H-1);kc=np.maximum(kc,ss(2,9,dh[yi,xi])*cv2_poly(c['beard'],vv[:,:2])*(vv[:,2]>c.get('beardz',-20)))
     w[ishead]=(w*kc[:,None]+hd*(1-kc[:,None]))[ishead]

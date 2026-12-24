@@ -8,10 +8,10 @@ import { noise } from './vfx';
 import type { P } from './poses';
 
 /** What a god carries. joint: where it hangs. turn: degrees about the model's own axes, from upright. at: how far from the wrist to the knuckles, then forward out of the palm. */
-interface Held { file: string; joint: string; turn: [number, number, number]; at: [number, number]; grip?: boolean }
+interface Held { file: string; joint: string; turn: [number, number, number]; at: [number, number]; grip?: boolean; size?: number }
 const shaft = (file: string): Held => ({ file, joint: 'R_Hand', turn: [0, 0, 62], at: [.85, .012], grip: true });
 const HELD: Record<string, Held[]> = {
-  Zeus: [shaft('Zeus-weapon')], Anubis: [shaft('Anubis-weapon')], Poseidon: [shaft('Poseidon-weapon')], Janus: [shaft('Janus-weapon')],
+  Zeus: [shaft('Zeus-weapon')], Anubis: [{ ...shaft('Anubis-weapon'), turn: [0, 90, 62], size: .82 }], Poseidon: [shaft('Poseidon-weapon')], Janus: [shaft('Janus-weapon')],
   Mars: [shaft('Mars-weapon'), { file: 'Mars-shield', joint: 'L_Forearm', turn: [0, 0, 28], at: [.6, -.05] }],
   Sekhmet: [{ file: 'Sekhmet-claw', joint: 'R_Hand', turn: [0, 0, 152], at: [.2, 0], grip: true }, { file: 'Sekhmet-claw', joint: 'L_Hand', turn: [0, 0, -152], at: [.2, 0], grip: true }],
 };
@@ -93,9 +93,10 @@ export class Body {
     const meshes: THREE.SkinnedMesh[] = []; this.model.traverse((o) => { if ((o as THREE.Bone).isBone) this.bones.set(o.name, o); if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh); });
     for (const m of meshes) { const sway = !!m.geometry.attributes._sway, skin = { ...this.skin }; if (m.geometry.attributes._soft) { const d = new Drag(m.skeleton); this.drags.push(d); skin.lagTexture = { value: d.texture }; }
       m.material = skinMaterial(m.material as THREE.MeshStandardMaterial, sway, skin); m.castShadow = true; m.frustumCulled = false; const ink = new THREE.SkinnedMesh(m.geometry, inkMaterial(sway, skin)); ink.bind(m.skeleton, m.bindMatrix); ink.frustumCulled = false; ink.position.copy(m.position); ink.quaternion.copy(m.quaternion); ink.scale.copy(m.scale); m.parent!.add(ink); }
+    const metal = { ...this.skin, grade: { value: new THREE.Color(.5, .45, .45) }, pure: { value: .92 } };
     for (const { spec, mesh } of a.held ?? []) {
-      const b = this.bones.get(spec.joint), next = b?.children.find((o) => (o as THREE.Bone).isBone); if (!b) continue; const o = new THREE.Mesh(mesh.geometry, skinMaterial(mesh.material as THREE.MeshStandardMaterial, false, this.skin)), ink = new THREE.Mesh(mesh.geometry, inkMaterial(false, this.skin, false)); o.castShadow = true; o.frustumCulled = ink.frustumCulled = false; o.add(ink);
-      o.rotation.set(spec.turn[0] * D, spec.turn[1] * D, spec.turn[2] * D); if (next) o.position.copy(next.position).multiplyScalar(spec.at[0]); o.position.z += spec.at[1]; b.add(o); if (spec.grip) this.grip.add(spec.joint[0]); }
+      const b = this.bones.get(spec.joint), next = b?.children.find((o) => (o as THREE.Bone).isBone); if (!b) continue; const o = new THREE.Mesh(mesh.geometry, skinMaterial(mesh.material as THREE.MeshStandardMaterial, false, metal)), ink = new THREE.Mesh(mesh.geometry, inkMaterial(false, this.skin, false)); o.castShadow = true; o.frustumCulled = ink.frustumCulled = false; o.add(ink);
+      o.rotation.order = 'ZYX'; o.rotation.set(spec.turn[0] * D, spec.turn[1] * D, spec.turn[2] * D); if (next) o.position.copy(next.position).multiplyScalar(spec.at[0]); o.position.z += spec.at[1]; o.scale.setScalar(spec.size ?? 1); b.add(o); if (spec.grip) this.grip.add(spec.joint[0]); }
     this.mixer = new THREE.AnimationMixer(this.model); const idle = a.clips.find((x) => x.name === 'Idle'); if (idle) { this.idle = this.mixer.clipAction(idle); this.idle.play(); this.idle.timeScale = .25; this.idle.time = Math.random() * idle.duration; } this.hip = this.bones.get('Hip'); this.legs = this.bones.has('L_Thigh');
   }
   /** Stand still at once, without the springs swinging there. */
