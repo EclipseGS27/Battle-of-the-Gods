@@ -88,7 +88,6 @@ def wear(kind, rest, now):
     """The 15 turns and 3 places of every frame."""
     n = SRC[kind]; X, Y, Z = np.eye(3); at = lambda k: rest[k][1]; turn = lambda k: qmul(now[k][0], np.tile(qinv(rest[k][0]), (len(now[k][0]), 1)))
     def limb(k, child, d): return qmul(turn(k), np.tile(between(d, at(child) - at(k)), (len(now[k][0]), 1)))
-    if __import__('os').environ.get('DBG'): print({k: np.round(rest[k][1], 2).tolist() for k in rest if 'Hand' not in k or k.endswith('Hand')})
     chest = 'Spine2' if kind == 'glb' else 'Chest'; Q = [turn(n['hip']), turn(chest), turn(n['head'])]; arms, legs = [], []
     for s, d in (('L', X), ('R', -X)):
         ua, fa, ha = (n[s] + n[k] for k in ('ua', 'fa', 'ha')); th, ca, fo = (n[s] + n[k] for k in ('th', 'ca', 'fo'))

@@ -27,3 +27,7 @@ Throws, wraths, entrances, victories and most dashes are still posed by hand in 
 4. `node tools/clip.mjs` judges it: it bends every triangle by itself and looks for edges of a weapon, or of an arm, that cross one.
 
 To see a clip on a god as it was recorded: `look.html?god=Mars&clips=mars_bash,m_spartan_kick`. To add clips: put them in a folder, run `python3 tools/motion/bake.py FOLDER`, name them in `client/moves.ts`, run the fit.
+
+## How much still touches
+
+Measured in real fights between computers (`tools/clip.mjs all 5173 "&every=10&fight=900"`), 2,160 moments of the six gods who hold something: 120 (5.6%) have a weapon or shield more than 2% of a body's height inside it, 197 more only graze. Mars 1.4%, Janus 1.9%, Poseidon 2.2%, Zeus 4.7%, Anubis 7.5%, Sekhmet 15.6%. What is left is mostly the first few frames of going from one move to another, which no table can know. The table is made in two steps: `fit.mjs` with a quick measure, then `&mend=1` with the true one in `cross.ts`.
