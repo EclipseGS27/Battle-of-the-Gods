@@ -34,7 +34,8 @@ function move(s: THREE.WebGLProgramParametersWithUniforms, sway: boolean, lag: b
   s.vertexShader = v;
 }
 /** Pushes a painted skin towards its god's place in the cast: Cthulhu dark and cold, not a green toy. */
-const GRADE: Record<string, [number, number, number, number]> = { Cthulhu: [.4, .62, .58, .3], Hastur: [.95, .84, .7, .95], Nyarlathotep: [.95, .85, 1.05, 1.15] };
+const GRADE: Record<string, [number, number, number, number]> = { Cthulhu: [.4, .62, .58, .3], Hastur: [.95, .84, .7, .95], Nyarlathotep: [.95, .85, 1.05, 1.15],
+  Zeus: [.5, .48, .47, 1.18], Anubis: [.5, .48, .47, 1.18], Poseidon: [.5, .48, .47, 1.18], Mars: [.5, .48, .47, 1.18], Janus: [.5, .48, .47, 1.18], Sekhmet: [.5, .48, .47, 1.18] };
 /** veil: seen through, when a body stands between the camera and the one you play. */
 const GONE = `if (veil > .5 && mod(floor(gl_FragCoord.x) + 2.*floor(gl_FragCoord.y), 4.) > .5) discard; if (gone > 0.) { float n = .62*texture2D(grain, vSpot.xy*.42 + vSpot.zz*.21).r + .38*texture2D(grain, vSpot.zy*1.3 + vSpot.xx*.5).b; burn = n - gone*1.05; if (burn < 0.) discard; }`;
 function skinMaterial(src: THREE.MeshStandardMaterial, sway: boolean, skin: Skin) {
