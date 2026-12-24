@@ -1,6 +1,6 @@
 // For somebody who has never played a fighting game: what to press, said at the moment it matters, a first lesson for each god, and one thing to try next time.
 import { GODS, RULES as R, type GodId } from '../src/sim/data';
-import type { Ev, Fight, Rule } from '../src/sim/sim';
+import type { Ev, Fight, Fighter, Rule } from '../src/sim/sim';
 import { KEYS, type Keys } from './binds';
 export { KEYS, type Keys };
 type Task = { say: (k: Keys) => string; done: (e: Ev, s: Fight, i: number) => boolean; /** The dummy swings a slow Heavy while this is asked. */ swing?: boolean; /** The dummy blocks while this is asked. */ guards?: boolean };
@@ -32,11 +32,13 @@ export class Lesson {
 }
 /** One short order in the middle of the fight, and only when it would help. It goes quiet once a player has shown they know. */
 export class Prompt {
-  private known = { dash: 0, jump: 0, wrath: 0, tech: 0, grab: 0 }; text = '';
+  private known = { dash: 0, jump: 0, wrath: 0, tech: 0, grab: 0, block: 0 }; text = '';
   constructor(readonly s: Fight, readonly i: number, readonly k: Keys) {}
+  /** A slow blow that will land here: time enough to read a word and press a key. */
+  private coming(f: Fighter, g: Fighter) { const m = this.s.move(g); return !!m?.hits?.length && (g.act === 'heavy' || m.hits[0].at >= 14) && g.act !== 'throw' && g.t < m.hits[0].at && Math.hypot(g.x - f.x, g.z - f.z) < 5 || g.act === 'charge' && Math.hypot(g.x - f.x, g.z - f.z) < 5; }
   step(ev: Ev[]) {
-    const f = this.s.fs[this.i], n = this.known, g = this.s.fs[f.target]; for (const e of ev) { if (e.k === 'tech' && e.v === this.i) n.tech++; if (e.k === 'grab' && e.a === this.i) n.grab++; if (!('i' in e) || e.i !== this.i) continue; if (e.k === 'blink') n.dash++; if (e.k === 'omen') n.wrath++; if (e.k === 'jump' && f.airs === 0 && f.combo === 0 && this.text.startsWith(this.k.jump)) n.jump++; }
-    if (this.s.over >= 0) { this.text = ''; return; } const held = f.act === 'hurt' || f.act === 'fly'; this.text = f.act === 'held' && f.t <= R.tech && n.tech < 5 ? `${this.k.grab}: break free` : held && f.combo > 1 && f.div >= R.blink && n.dash < 4 ? `${this.k.dash}: get out` : f.act === 'launch' && f.landed && n.jump < 4 ? `${this.k.jump}: follow them up` : f.worship >= 100 && f.act !== 'wrath' && !held && n.wrath < 2 ? `${this.k.wrath}: ${GODS[f.god].moves.wrath.name}` : g?.act === 'guard' && g.t > 25 && n.grab < 3 && Math.hypot(g.x - f.x, g.z - f.z) < 3.4 && !this.s.move(f) ? `${this.k.grab}: grab them` : '';
+    const f = this.s.fs[this.i], n = this.known, g = this.s.fs[f.target]; for (const e of ev) { if (e.k === 'tech' && e.v === this.i) n.tech++; if (e.k === 'grab' && e.a === this.i) n.grab++; if ((e.k === 'block' || e.k === 'parry') && e.v === this.i) n.block++; if (!('i' in e) || e.i !== this.i) continue; if (e.k === 'blink') n.dash++; if (e.k === 'omen') n.wrath++; if (e.k === 'jump' && f.airs === 0 && f.combo === 0 && this.text.startsWith(this.k.jump)) n.jump++; }
+    if (this.s.over >= 0) { this.text = ''; return; } const held = f.act === 'hurt' || f.act === 'fly'; this.text = f.act === 'held' && f.t <= R.tech && n.tech < 5 ? `${this.k.grab}: break free` : held && f.combo > 1 && f.div >= R.blink && n.dash < 4 ? `${this.k.dash}: get out` : f.act === 'launch' && f.landed && n.jump < 4 ? `${this.k.jump}: follow them up` : f.worship >= 100 && f.act !== 'wrath' && !held && n.wrath < 2 ? `${this.k.wrath}: ${GODS[f.god].moves.wrath.name}` : g?.act === 'guard' && g.t > 25 && n.grab < 3 && Math.hypot(g.x - f.x, g.z - f.z) < 3.4 && !this.s.move(f) ? `${this.k.grab}: grab them` : n.block < 3 && f.act === 'idle' && g && this.coming(f, g) ? `Hold ${this.k.aegis}: block` : '';
   }
 }
 /** Watches one player through a match, and has one thing to say at the end. */
