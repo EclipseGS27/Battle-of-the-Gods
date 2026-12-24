@@ -2,6 +2,7 @@
 // arrived is guessed (people mostly keep doing what they did), and when a guess was wrong the fight goes back to that frame and is played again
 // before the next picture. Knows nothing of the browser or of how the bytes travel, so tests can run it over the worst line imaginable.
 import type { Ev, Fight, Input } from '../sim/sim';
+import { restore, save } from './state';
 
 /** How many frames may be guessed before waiting is the lesser evil. */
 export const FAR = 9;
@@ -35,9 +36,9 @@ export class Session {
   /** Every input up to here is known: nothing before this will ever be played again. */
   get sure() { return Math.min(...this.have.map((h, i) => (this.gone.has(i) ? Infinity : h)), this.cur + 1e6); }
   private guess(s: number, f: number): Input { if (this.gone.has(s) && f > this.have[s]) return NONE; const r = this.rows[s], h = this.have[s]; if (f <= h) return r[f]; const l = r[h] ?? NONE; return l.pick === undefined ? l : { x: l.x, z: l.z, b: l.b }; }
-  private play(f: number): Ev[] { this.snaps.set(f, this.fight.save()); this.snaps.delete(f - FAR - 130); const u = this.used[f] = this.rows.map((_, s) => this.guess(s, f)); return this.fight.step(u); }
+  private play(f: number): Ev[] { this.snaps.set(f, save(this.fight)); this.snaps.delete(f - FAR - 130); const u = this.used[f] = this.rows.map((_, s) => this.guess(s, f)); return this.fight.step(u); }
   /** Goes back to the first wrong guess. What happens now that did not happen the first time is handed on; what was shown and never was fades by itself. */
-  private mend(): Ev[] { const out: Ev[] = []; if (this.dirty >= this.cur) { this.dirty = Infinity; this.again = 0; return out; } const from = this.dirty, s = this.snaps.get(from); this.dirty = Infinity; if (s === undefined) return out; this.again = this.cur - from; this.worst = Math.max(this.worst, this.again); this.fight.load(s);
+  private mend(): Ev[] { const out: Ev[] = []; if (this.dirty >= this.cur) { this.dirty = Infinity; this.again = 0; return out; } const from = this.dirty, s = this.snaps.get(from); this.dirty = Infinity; if (s === undefined) return out; this.again = this.cur - from; this.worst = Math.max(this.worst, this.again); restore(this.fight, s);
     const known: string[] = []; for (let f = from - 4; f < this.cur + 1; f++) known.push(...(this.said.get(f) ?? [])); for (let f = from; f < this.cur; f++) { const tags: string[] = []; for (const e of this.play(f)) { const t = tag(e), i = known.indexOf(t); if (i >= 0) known.splice(i, 1); else out.push(e); tags.push(t); } this.said.set(f, tags); } return out; }
   /** One frame on, if that is allowed: null means wait. held: what each of my seats holds down. */
   advance(held: Input[], now: number): Ev[] | null {
@@ -57,9 +58,15 @@ export class Session {
   }
   /** Machines drift: whoever is ahead of the others runs a hair slower until they have caught up, so that nobody guesses more than the rest. */
   get pace() { let l = 0; for (const p of this.peers.values()) if (!p.lost) l = Math.max(l, p.lead); return l > .6 ? Math.max(.9, 1 - l * .025) : 1; }
+  /** The fight as it stood before frame f. */
+  at(f: number) { return this.snaps.get(f) ?? (f === this.cur ? save(this.fight) : ''); }
+  /** The last frame of theirs that has come. */
+  had(id: string) { return Math.max(-1, ...(this.peers.get(id)?.seats.map((s) => this.have[s]) ?? [])); }
+  /** For tests: makes this machine disagree, from the last certain frame on. */
+  spoil(how: (f: Fight) => void) { const { f, state } = this.whole(); restore(this.fight, state); how(this.fight); this.snaps.set(f, save(this.fight)); this.dirty = f; this.mend(); }
   /** The whole fight at the last frame that is certain, for somebody who came to disagree. */
-  whole(): Saved { const f = Math.max(0, Math.min(this.sure + 1, this.cur, this.dirty)); return { f, state: this.snaps.get(f) ?? this.fight.save() }; }
-  adopt(s: Saved) { if (!Number.isInteger(s.f) || s.f < 0) return; this.snaps.set(s.f, s.state); this.prints.clear(); this.heard.clear(); this.marked = Math.max(this.marked, Math.ceil(s.f / 30) * 30); if (s.f >= this.cur) { this.fight.load(s.state); this.cur = s.f; this.dirty = Infinity; for (const m of this.mine) while (this.have[m] < this.cur - 1) this.rows[m][++this.have[m]] = NONE; } else this.dirty = s.f; }
+  whole(): Saved { const f = Math.max(0, Math.min(this.sure + 1, this.cur, this.dirty)); return { f, state: this.snaps.get(f) ?? save(this.fight) }; }
+  adopt(s: Saved) { if (!Number.isInteger(s.f) || s.f < 0) return; this.snaps.set(s.f, s.state); this.prints.clear(); this.heard.clear(); this.marked = Math.max(this.marked, Math.ceil(s.f / 30) * 30); if (s.f >= this.cur) { restore(this.fight, s.state); this.cur = s.f; this.dirty = Infinity; for (const m of this.mine) while (this.have[m] < this.cur - 1) this.rows[m][++this.have[m]] = NONE; } else this.dirty = s.f; }
   /** Somebody has left for good: from frame f on that seat holds nothing. */
   leave(id: string, f = Math.max(-1, ...(this.peers.get(id)?.seats.map((s) => this.have[s] + 1) ?? []))) { const p = this.peers.get(id); if (!p || p.lost) return f; p.lost = true; for (const s of p.seats) { this.gone.add(s); if (this.have[s] >= f) { this.have[s] = f - 1; } this.rows[s].length = Math.max(0, Math.min(this.rows[s].length, f)); for (let k = f; k < this.cur; k++) if (this.used[k] && !same(this.used[k][s], NONE)) { this.dirty = Math.min(this.dirty, k); break; } } return f; }
 }
