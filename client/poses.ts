@@ -131,7 +131,7 @@ const STYLE: Record<GodId, Style> = { Cthulhu: cth, Nyarlathotep: nya, Hastur: h
 
 const struck: P[] = [{ lean: -24, twist: 30, side: 10, head: [-34, 40, 24], la: [30, 40, 0], ra: [10, 60, 0], lf: 30, rf: 40, mv: [-.08, 0, -.05], rft: [-.2, 0, .04] }, { lean: -20, twist: -34, side: -12, head: [-26, -46, -26], la: [10, 60, 0], ra: [34, 40, 0], lf: 40, rf: 30, mv: [-.08, 0, -.05], lft: [-.2, 0, .04] }, { lean: 40, head: [50, 0, 10], la: [50, 30, 0], ra: [54, 26, 0], lf: 30, rf: 30, mv: [-.1, 0, -.1], lft: [.08, 0, .04], rft: [-.16, 0, .04], sq: .94 }];
 /** The pose of this moment. run: how far through the stride. speed: over the ground. seed: which way it flinches. */
-export function pose(f: Fighter, t: number, run: number, speed: number, seed: number): P { const p = posed(f, t, run, speed, seed); p.fit = fit(f.god, marks(f, t, run, speed, seed, still(f.god))); return p; }
+export function pose(f: Fighter, t: number, run: number, speed: number, seed: number): P { const p = posed(f, t, run, speed, seed); p.fit = fit(f.god, marks(f, t, run, speed, seed, still(f.god)), f.act === 'hurt' ? `hurt${seed}` : f.act, t); return p; }
 function posed(f: Fighter, t: number, run: number, speed: number, seed: number): P { const m = worn(f, t, run, speed, seed), q = stand(f, t, run, speed, seed), p: P = m ? { ...q, motion: m } : { ...q }; if (f.god !== 'Janus' || !f.face) return p; const h = p.head ?? [0, 0, 0]; if (m) p.motion = { ...m, head: 176 }; return { ...p, head: [-h[0] * .5, h[1] * .4 + 176, -h[2]] }; } // Janus shows his other face
 function stand(f: Fighter, t: number, run: number, speed: number, seed: number): P {
   const s = STYLE[f.god], a: Act = f.act, w = f.god === 'Cthulhu' ? 1 : .6;

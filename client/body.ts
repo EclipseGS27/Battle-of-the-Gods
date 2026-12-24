@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { blobs, loader } from './gltf';
 import { noise } from './vfx';
-import { HANDS, type P } from './poses';
+import { HANDS, pose, type P } from './poses'; import { Fight } from '../src/sim/sim'; import type { GodId } from '../src/sim/data';
 import { dots, hide, Skin as Spots, skinned, type Hide } from './hull'; import { frame, sample, motion, type Worn } from './motion'; import { Settle, type Item } from './settle'; import { fits } from './fits';
 
 /** What a god carries. joint: where it hangs. turn: degrees about the model's own axes, from upright. at: how far from the wrist to the knuckles, then forward out of the palm. */
@@ -16,7 +16,9 @@ const HELD: Record<string, Held[]> = {
   Mars: [shaft('Mars-weapon'), { file: 'Mars-shield', joint: 'L_Hand', turn: [0, 0, 0], shield: true, size: .9 }],
   Sekhmet: [{ file: 'Sekhmet-claw', joint: 'R_Hand', turn: [0, 0, 152], at: [.2, 0], grip: true }, { file: 'Sekhmet-claw', joint: 'L_Hand', turn: [0, 0, -152], at: [.2, 0], grip: true }, { file: 'Sekhmet-ring', joint: 'Spine02', turn: [0, 0, 0], at: [.55, -.17], size: .92, wheel: .55 }],
 };
-export interface Asset { /** How finely what is held is sampled: fit.ts wants it finer. */ fine?: number; name: string; scene: THREE.Group; held?: { spec: Held; mesh: THREE.Mesh }[]; clips: THREE.AnimationClip[]; rest: Map<string, THREE.Quaternion>; at: Map<string, THREE.Vector3>; /** Each bone's own turn at rest. */ own: Map<string, THREE.Quaternion>; hide: Hide }
+export interface Asset { /** How finely what is held is sampled: fit.ts wants it finer. */ fine?: number; name: string; scene: THREE.Group; held?: { spec: Held; mesh: THREE.Mesh }[]; clips: THREE.AnimationClip[]; rest: Map<string, THREE.Quaternion>; at: Map<string, THREE.Vector3>; /** Each bone's own turn at rest. */ own: Map<string, THREE.Quaternion>; hide: Hide; /** How a god is where each move sets out from. */ homes?: Record<string, Home> }
+interface Home { state: [string, { x: number[]; v: number[] }][]; chase: [string, { q: THREE.Quaternion; v: THREE.Vector3 }][]; k: Body['k']; aimed: number[]; slide: number; worn: boolean }
+const BEFORE: Record<string, [string, number]> = { l2: ['l1', 11], l3: ['l2', 11], l4: ['l3', 12], l5: ['l4', 12], launch: ['l2', 11], a2: ['a1', 9], a3: ['a2', 9], a4: ['a3', 10], heavy: ['charge', 4], smite: ['charge', 31], throw: ['grab', 11], guard: ['aegis', 12], down: ['fly', 14] };
 const ready = new Map<string, Promise<Asset>>();
 /** Loads a god once. */
 export function load(name: string, idleSpeed = 4): Promise<Asset> {
@@ -91,9 +93,9 @@ interface Palm { d: THREE.Vector3; n: THREE.Vector3; a: THREE.Vector3; fan: numb
 const LEGS = ['L', 'R'] as const;
 export class Body {
   private grip = new Set<string>(); private palms = new Map<string, Palm>(); private arms: { o: THREE.Object3D; spec: Held; at: THREE.Vector3; q: THREE.Quaternion; p?: Palm; s: string }[] = []; root = new THREE.Group(); private model: THREE.Object3D; private mixer: THREE.AnimationMixer; private idle?: THREE.AnimationAction; private bones = new Map<string, THREE.Object3D>(); private drags: Drag[] = [];
-  private base = new Map<THREE.Object3D, THREE.Quaternion>(); private hip?: THREE.Object3D; private hipAt = new THREE.Vector3(); private state = new Map<string, { x: number[]; v: number[] }>(); private owed = 0; private high = 0; private wheel = 0; readonly legs: boolean; private chase = new Map<string, { q: THREE.Quaternion; v: THREE.Vector3 }>(); private k = { arms: 0, legs: 0, trunk: 0, aim: 0, two: 0 }; private fa = frame(); private fb = frame(); private worn = false; readonly settle: Settle; /** Settles this very moment once more: for fit.ts. */ again = () => {}; private leg = .45; /** For measuring: leaves things where the pose puts them. */ raw = false;
+  private base = new Map<THREE.Object3D, THREE.Quaternion>(); private hip?: THREE.Object3D; private hipAt = new THREE.Vector3(); private state = new Map<string, { x: number[]; v: number[] }>(); private owed = 0; private high = 0; private wheel = 0; readonly legs: boolean; private chase = new Map<string, { q: THREE.Quaternion; v: THREE.Vector3 }>(); k = { arms: 0, legs: 0, trunk: 0, aim: 0, two: 0 }; private fa = frame(); private fb = frame(); private worn = false; readonly settle: Settle; /** Settles this very moment once more: for fit.ts. */ again = () => {}; private leg = .45; /** For measuring: leaves things where the pose puts them. */ raw = false;
   skin: Skin;
-  constructor(private a: Asset, readonly tall: number, color: string) {
+  constructor(private a: Asset, readonly tall: number, color: string, public pure = false) {
     this.model = clone(a.scene); this.model.scale.setScalar(tall); this.root.add(this.model); const c = new THREE.Color(color);
     this.skin = { flash: { value: 0 }, gone: { value: 0 }, ember: { value: c.clone() }, tint: { value: c.clone() }, glow: { value: 0 }, grade: { value: new THREE.Color(...((GRADE[a.name] ?? [1, 1, 1]).slice(0, 3) as [number, number, number])) }, veil: { value: 0 }, pure: { value: GRADE[a.name]?.[3] ?? 1.1 }, fury: { value: 0 }, time: { value: Math.random() * 9 }, sun: { value: new THREE.Vector3(.5, .8, .35).normalize() }, lagOn: { value: 1 }, line: { value: .0052 } };
     const meshes: THREE.SkinnedMesh[] = []; this.model.traverse((o) => { if ((o as THREE.Bone).isBone) this.bones.set(o.name, o); if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh); });
@@ -108,7 +110,7 @@ export class Body {
       if (palm) { const up = palm.a.clone().applyAxisAngle(palm.n, (side === 'L' ? 1 : -1) * (spec.lean ?? 0) * D), z = palm.n, x = up.clone().cross(z); turn.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, up, z)).multiply(q.setFromAxisAngle(e3.set(0, 1, 0), (spec.spin ?? 0) * D)); at.copy(palm.knuckle).multiplyScalar(.97).addScaledVector(palm.n, palm.r * 1.05 + (spec.thick ?? .01)); }
       else { turn.setFromEuler(e.set(...((spec.turn ?? [0, 0, 0]).map((v) => v * D) as [number, number, number]), 'ZYX')); if (next) at.copy(next.position).multiplyScalar((spec.at ?? [.5, 0])[0]); at.z += (spec.at ?? [.5, 0])[1]; }
       o.quaternion.copy(turn); o.position.copy(at); o.scale.setScalar(spec.size ?? 1); b.add(o); this.arms.push({ o, spec, at, q: turn, p: palm, s: side }); if (spec.grip) this.grip.add(side); }
-    this.mixer = new THREE.AnimationMixer(this.model); const idle = a.clips.find((x) => x.name === 'Idle'); if (idle) { this.idle = this.mixer.clipAction(idle); this.idle.play(); this.idle.timeScale = .25; this.idle.time = Math.random() * idle.duration; } this.hip = this.bones.get('Hip'); this.legs = this.bones.has('L_Thigh'); if (this.legs) this.leg = a.at.get('Hip')!.y - a.at.get('L_Foot')!.y;
+    this.mixer = new THREE.AnimationMixer(this.model); const idle = a.clips.find((x) => x.name === 'Idle'); if (idle) { this.idle = this.mixer.clipAction(idle); this.idle.play(); const still = !!a.held?.some((h) => h.spec.grip); /* whoever holds something breathes with the recordings alone: this one would move the shoulders under a weapon that has been fitted to them */ this.idle.timeScale = still ? 0 : .25; this.idle.time = still ? 0 : Math.random() * idle.duration; } this.hip = this.bones.get('Hip'); this.legs = this.bones.has('L_Thigh'); if (this.legs) this.leg = a.at.get('Hip')!.y - a.at.get('L_Foot')!.y;
     this.settle = new Settle(this.bones, new Spots(a.hide, skinned(this.model)!.skeleton), this.arms.filter((h) => !h.spec.wheel).map((h): Item => { const g = (h.o as THREE.Mesh).geometry; g.computeBoundingBox(); const bb = g.boundingBox!, pts = dots(g, a.fine); return { o: h.o, side: h.s as 'L' | 'R', pts, half: bb.getSize(new THREE.Vector3()).multiplyScalar(.5), mid: bb.getCenter(new THREE.Vector3()), shield: !!h.spec.shield, cuff: !!h.spec.turn && !!h.spec.grip, at: h.spec.shield ? new THREE.Vector3(0, 0, bb.min.z - .035) : new THREE.Vector3(), pos: new THREE.Vector3(), q: new THREE.Quaternion(), size: 1, reach: Math.max(...pts.map((p) => p.length())) }; }), this.legs);
   }
   /** For pictures: lets the cloth see a frame that was not drawn. */
@@ -116,7 +118,25 @@ export class Body {
   /** For pictures: cloth hangs where the bones are now. */
   settleCloth() { for (const d of this.drags) { d.reset(); d.tick(1e-3, 21, .34); } }
   /** Stand still at once, without the springs swinging there. */
-  reset() { this.state.clear(); this.chase.clear(); this.worn = false; this.settle.forget(); for (const d of this.drags) d.reset(); }
+  reset() { this.state.clear(); this.chase.clear(); this.worn = false; this.settle.forget(); this.act = ''; this.gap.length = 0; this.shown = null; for (const d of this.drags) d.reset(); }
+  // --- from one move to the next. Every move is played exactly as it was worked out beforehand, from standing still or from the air, whatever came before it: only so is
+  // it known that nothing goes through anything. What the last picture had different is laid over it, moving on as it was moving, and is gone in a tenth of a second.
+  private act = ''; private at = 0; private shown: Float32Array | null = null; private going: Float32Array | null = null; private gap: { i: number; x: THREE.Vector3; v: THREE.Vector3; q: boolean }[] = []; private since = 0; private parts: { o: THREE.Object3D; p: boolean }[] = [];
+  /** Standing still or in the air for most, and for the rest the move it follows in a real fight, broken off when people break it off. */
+  private home(act: string): Home { const all = this.a.homes ??= {}, from = BEFORE[act], key = from ? act : /^(a1|air|dive)$/.test(act) ? 'air' : 'idle'; if (all[key]) return all[key];
+    const b = new Body(this.a, this.tall, '#fff', true), f = { ...new Fight('war', [this.a.name as GodId, 'Cthulhu']).fs[0] }; b.raw = true; if (from) { b.set(this.home(from[0])); f.act = from[0] as typeof f.act; for (let t = 0; t < from[1]; t++) { f.t = t; b.tick(1 / 60, pose(f, t, 0, 0, 0), false); } } else { f.act = key as typeof f.act; f.t = 0; for (let i = 0; i < 24; i++) b.tick(1 / 60, pose(f, 0, 0, 0, 0), false); }
+    return all[key] = { state: [...b.state], chase: [...b.chase], k: { ...b.k }, aimed: b.aimed.toArray(), slide: b.slide, worn: b.worn }; }
+  /** For fit.ts and clip.ts: the move alone, without what is left of the one before. */
+
+  private set(h: Home) { this.state = new Map(h.state.map(([k, s]) => [k, { x: [...s.x], v: [...s.v] }])); this.chase = new Map(h.chase.map(([k, s]) => [k, { q: s.q.clone(), v: s.v.clone() }])); this.k = { ...h.k }; this.aimed.fromArray(h.aimed); this.slide = h.slide; this.worn = h.worn; }
+  private snap() { if (!this.parts.length) { this.parts.push({ o: this.model, p: true }); for (const [, b] of this.bones) this.parts.push({ o: b, p: b === this.hip }); for (const h of this.arms) if (!h.spec.wheel) this.parts.push({ o: h.o, p: !!h.p }); } const out = new Float32Array(this.parts.length * 7); this.parts.forEach(({ o }, i) => { o.quaternion.toArray(out, i * 7); o.position.toArray(out, i * 7 + 4); }); return out; }
+  /** From quaternion a to b, as one turn. */
+  private static turned(a: THREE.Quaternion, b: THREE.Quaternion, out: THREE.Vector3) { const d = b.clone().multiply(a.clone().invert()); if (d.w < 0) d.set(-d.x, -d.y, -d.z, -d.w); const n = Math.hypot(d.x, d.y, d.z); return out.set(d.x, d.y, d.z).multiplyScalar(n > 1e-6 ? 2 * Math.atan2(n, d.w) / n : 2); }
+  private carry(dt: number, fresh: boolean) {
+    if (fresh && this.shown) { const now = this.snap(), was = this.shown, v = this.going, a = new THREE.Quaternion(), b = new THREE.Quaternion(); this.gap.length = 0; this.since = 0; this.parts.forEach((part, j) => { const i = j * 7, x = Body.turned(a.fromArray(now, i), b.fromArray(was, i), new THREE.Vector3()), go = v ? new THREE.Vector3(v[i], v[i + 1], v[i + 2]).clampLength(0, 9) : new THREE.Vector3(); if (x.lengthSq() > 1e-6) this.gap.push({ i: j, x, v: go, q: true }); if (part.p) { const y = new THREE.Vector3(was[i + 4] - now[i + 4], was[i + 5] - now[i + 5], was[i + 6] - now[i + 6]); if (y.lengthSq() > 1e-9) this.gap.push({ i: j, x: y, v: new THREE.Vector3(), q: false }); } }); }
+    if (this.gap.length) { this.since += dt; const w = /^(idle|air|guard)$/.test(this.act) ? 38 : 50, t = this.since, z = Math.exp(-w * t); if (z < .002) this.gap.length = 0; for (const g of this.gap) { const o = this.parts[g.i].o; e3.copy(g.v).addScaledVector(g.x, w).multiplyScalar(t).add(g.x).multiplyScalar(z); if (g.q) { const l = e3.length(); if (l > 1e-5) o.quaternion.premultiply(q.setFromAxisAngle(e3.divideScalar(l), l)); } else o.position.add(e3); } this.root.updateMatrixWorld(true); }
+    const now = this.snap(); if (this.shown) { const a = new THREE.Quaternion(), b = new THREE.Quaternion(), go = this.going ??= new Float32Array(now.length), x = new THREE.Vector3(); for (let i = 0; i < now.length; i += 7) { Body.turned(a.fromArray(this.shown, i), b.fromArray(now, i), x).divideScalar(dt).toArray(go, i); } } this.shown = now;
+  }
   private spring(key: string, kind: string, goal: number[], dt: number) {
     let s = this.state.get(key); if (!s) { s = { x: [...goal], v: goal.map(() => 0) }; this.state.set(key, s); return s.x; } while (s.x.length < goal.length) { s.x.push(0); s.v.push(0); } /* a pose may name more than the one before it */ const [w, z] = SPRING[kind] ?? [40, .7];
     for (let left = dt; left > 1e-6; left -= 1 / 240) { const h = Math.min(1 / 240, left); for (let i = 0; i < s.x.length; i++) { s.v[i] += h * (w * w * ((goal[i] ?? 0) - s.x[i]) - 2 * z * w * s.v[i]); s.x[i] += h * s.v[i]; } } return s.x;
@@ -135,6 +155,7 @@ export class Body {
   /** stiff: redraw on every second frame only. */
   tick(dt: number, p: P, stiff: boolean) {
     const k = this.skin; k.time.value += dt; k.flash.value = Math.max(0, k.flash.value - dt * 7); this.owed += dt; if (stiff && this.owed < 1 / 30 - .002) return; dt = Math.min(.1, this.owed); this.owed = 0; if (!dt) return;
+    const F_ = p.fit, fresh = !!F_ && this.act !== '' && (F_.act !== this.act || F_.t < this.at - 2); if (fresh) { this.set(this.home(F_!.act.replace(/\d$/, (d) => (F_!.act.startsWith('hurt') ? '' : d)))); this.settle.begin(F_!.key); } if (F_) { this.act = F_.act; this.at = F_.t; }
     for (const [b, r] of this.base) b.quaternion.copy(r); if (this.hip) this.hip.position.copy(this.base.size ? this.hipAt : this.hip.position);
     this.mixer.update(dt); if (!this.base.size) for (const b of this.bones.values()) this.base.set(b, b.quaternion); for (const b of this.bones.values()) this.base.set(b, b.quaternion.clone()); if (this.hip) this.hipAt.copy(this.hip.position);
     k.fury.value += ((p.fury ?? 0) - k.fury.value) * Math.min(1, dt * 9); const v0 = [0, 0, 0], lean = p.lean ?? 0, tw = p.twist ?? 0, sd = p.side ?? 0, hd = p.head ?? v0, w = p.waist ?? v0;
@@ -151,7 +172,7 @@ export class Body {
     const drop = mv[2]; if (this.hip?.parent) { const up = this.a.rest.get('Hip'); if (up) this.hip.position.add(c.set(0, drop, 0).applyQuaternion(down.copy(up).invert())); }
     this.root.updateMatrixWorld(true); const M_ = p.motion; this.wear(M_, dt); const k_ = this.k.legs, pl = (M_?.air ? 0 : k_) + (1 - k_) * (p.plant ?? 1); if (this.legs && pl > .01) this.plant(p, dt, pl); this.hold(p, dt);
     this.settle.lead(p.fit, dt); this.again = () => this.settle.tick(T, (p.up ?? 0) < -.02 || p.pitch ? null : this.root.position.y, this.root.quaternion, (i, back) => this.seat(i, back), () => this.second()); if (!this.raw) this.again(); else for (const i of this.settle.items) if (i.shield) { this.seat(i, false); this.put(i); }
-    const high = p.up ?? 0; if (Math.abs(high - this.high) > .7) for (const d of this.drags) d.reset(); this.high = high; /* put somewhere else, not moved there: cloth must not stretch across the gap */ for (const d of this.drags) d.tick(dt, 21, .34);
+    if (!this.pure) this.carry(dt, fresh); const high = p.up ?? 0; if (Math.abs(high - this.high) > .7) for (const d of this.drags) d.reset(); this.high = high; /* put somewhere else, not moved there: cloth must not stretch across the gap */ for (const d of this.drags) d.tick(dt, 21, .34);
   }
   /** Feet stay where they were put while the hips move: two bones bent to reach a spot on the ground. */
   private plant(p: P, dt: number, k: number) {

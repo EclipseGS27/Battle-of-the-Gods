@@ -2,7 +2,7 @@
 // the arm then reaches after it, so a hand never leaves what it holds. Runs on every redraw, on whatever pose the moment brings.
 import * as THREE from 'three';
 import { PART, type Skin } from './hull'; import { RANGE, WIDE, type Fit } from './fits';
-const NOLOCAL = location.search.includes('nolocal'); const { max } = Math; const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
+const { max } = Math; const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
 const n = V(), r = V(), c = V(), a = V(), b = V(), d = V(), e = V(), x = V(), pq = Q(), dq = Q(), UP = new THREE.Vector3(0, 1, 0);
 export interface Item { o: THREE.Object3D; side: 'L' | 'R'; pts: THREE.Vector3[]; /** Half its size, about its middle. */ half: THREE.Vector3; mid: THREE.Vector3; shield: boolean; /** Worn round the wrist as well: the forearm is inside it. */ cuff: boolean; /** The spot on it that the hand closes round, and where in the world that is. */ at: THREE.Vector3; pos: THREE.Vector3; q: THREE.Quaternion; size: number; reach: number }
 /** A shield as something to be kept off: a slab. */
@@ -22,16 +22,9 @@ export class Settle {
     const k = (l1 * l1 + dist * dist - l2 * l2) / (2 * dist), y = Math.sqrt(Math.max(0, l1 * l1 - k * k)), E2 = A.clone().addScaledVector(u, k).addScaledVector(h, y); this.turn(ua, Q().setFromUnitVectors(E.sub(A).normalize(), E2.clone().sub(A).normalize()));
     const E3 = fa.getWorldPosition(V()), W3 = ha.getWorldPosition(V()), goal = A.addScaledVector(u, dist); this.turn(fa, Q().setFromUnitVectors(W3.sub(E3).normalize(), goal.sub(E3).normalize())); this.world(ha, hq);
   }
-  /** Out of the trunk, the head, the legs and each other with forearms and hands: every spot of their skin is asked. */
-  private arms(T: number, last = false) {
-    const S = this.skin;
-    for (let k = 0; k < 3; k++) { let any = false;
-      for (const s of ['L', 'R'] as const) { const fa = this.bones.get(`${s}_Forearm`), ha = this.bones.get(`${s}_Hand`); if (!fa || !ha || !this.own[s].length) continue; const mask = s === 'L' ? 0b1110 : 0b1110000, W = ha.getWorldPosition(V()), E = fa.getWorldPosition(V()), l = E.distanceTo(W); let mW = 0, mE = 0; const dW = V(), dE = V();
-        for (const i of this.own[s]) { a.fromArray(S.p, i * 3); const m = S.deep(a, .004 * T, mask, n); if (m < .005 * T) continue; if (S.hit === PART.body && n.y < 0) n.setY(n.y * .3).normalize(); const f = Math.max(0, Math.min(1, r.copy(a).sub(E).dot(c.copy(W).sub(E)) / (l * l))); if (m > mW && f > .3) { mW = m; dW.copy(n); } if (m > mE && f < .5) { mE = m; dE.copy(n); } }
-        if (!mW && !mE) continue; any = true; const kept = last && this.items.some((i) => i.side === s && i.size > .05) || (last && s === 'L' && this.both); if (!kept) W.addScaledVector(dW, mW * 1.1); E.addScaledVector(mE > mW * .5 ? dE : dW, max(mE, mW * (kept ? 1 : .4)) * (kept ? 2 : 1.1)); this.reach(s, W, E); S.move(T, s); }
-      if (!any) break; }
-  }
   private root = Q();
+  /** A move begins: what the table says, and nothing left over. */
+  begin(key: string) { this.key = key; this.rest.fill(0); }
   forget() { this.key = '-'; this.v.fill(0); this.rest.fill(0); }
   /** What the table says has to give, and what is left of the last thing it said when it goes over to another. */
   private v = new Array<number>(WIDE).fill(0); rest = new Array<number>(WIDE).fill(0); private key = '';
@@ -62,16 +55,6 @@ export class Settle {
     if (bc > .15) { const try_ = (s: number[], c0: number, n: number, wide: number) => { const [v, c, t] = climb(s, c0, n, wide); if (c < bc) { bc = c; best = v; bt = t; } }; try_(best, bc, Z.tries, .25); if (bt > 2) for (let r = 0; r < 3 && bt > 2; r++) { const s = zero.map((_, i) => gauss() * RANGE[i] * .45); try_(s, cost(s), Z.tries, .5); try_(best, bc, Z.tries / 2, .1); } }
     this.put(best, T, seat, second); this.v = best.slice(); Z.found = best.slice(); Z.cost = bt;
   }
-  /** One rigid thing against everything it may not be in. */
-  private push(i: Item, T: number, ground: number | null) {
-    const S = this.skin, b0 = i.side === 'L' ? 1 : 4, mine = 1 << b0 | 1 << b0 + 1, hand = 1 << b0 + 2, near = hand | mine, mask = i.shield || i.cuff ? hand | 1 << b0 + 1 : hand, room = (i.shield ? .012 : .007) * T, inertia = (i.reach * i.size) ** 2 * .3; if (this.armed && !i.shield && i.side === 'R') { /* the other hand may hold it too */ }
-    const skip = this.both ? 1 << 3 : 0, near_ = (p: THREE.Vector3) => { a.copy(p).sub(i.at).multiplyScalar(i.size).applyQuaternion(i.q).add(i.pos); return S.any(a) || (this.slab.on && !i.shield) || (ground !== null && a.y < ground + .1 * T); }, pts = i.pts.filter(near_); for (let k = 0; k < 6; k++) { const hits: Touch[] = []; let deepest: Touch | null = null;
-      for (const p of pts) { a.copy(p).sub(i.at).multiplyScalar(i.size).applyQuaternion(i.q).add(i.pos); const d0 = i.shield ? 9 : p.distanceTo(i.at) * i.size, close = d0 < .15 * T; let hit = S.deep(a, room, (close ? near : mask) | (i.side === 'R' ? skip : 0), n), own = hit > 0 && !!(mine >> S.hit & 1); if (!i.shield) { const q = this.slab.deep(a, room, b); if (q > hit) { hit = q; n.copy(b); own = false; } } if (ground !== null && ground + .004 * T - a.y > hit) { hit = ground + .004 * T - a.y; n.copy(UP); own = false; }
-        if (hit <= 1e-4 * T) continue; const t = { r: a.clone().sub(i.pos), n: n.clone(), hit, own }; hits.push(t); if (!deepest || hit > deepest.hit) deepest = t; }
-      if (!deepest || deepest.hit < .003 * T) break; const move = V(), spin = V(); let m = 0; // a shaft through the middle of a body is pushed from both sides: it leaves by the nearest, and all of it together
-      for (const t of hits) { if (t.n.dot(deepest.n) < .1 && t.r.dot(deepest.r) > 0) continue; d.copy(t.r).cross(t.n); const g = (t.own ? 0 : 1) + d.lengthSq() / inertia; if (g < .04) continue; const w = t.hit * t.hit; m += w; if (!t.own) move.addScaledVector(t.n, w * t.hit / g); spin.addScaledVector(d, w * t.hit / g / inertia); }
-      if (!m) break; move.multiplyScalar(1.15 / m); spin.multiplyScalar(1.15 / m); i.pos.add(move); const s = spin.length(); if (s > 1e-6) { dq.setFromAxisAngle(e.copy(spin).divideScalar(s), Math.min(.4, s)); i.q.premultiply(dq); } }
-  }
   both = false;
   /** How deep anything still is, in heights: [what is held, arms]. */
   left(T: number, ground: number | null): [number, number] { const S = this.skin; let h = 0, m = 0; S.move(T); this.slab.on = false; for (const i of this.items) if (i.shield && i.size > .05) this.slab.set(i);
@@ -80,9 +63,7 @@ export class Settle {
   /** ground: the height of the floor, or null in the air. hand: how a thing sits in a hand, both ways. */
   tick(T: number, ground: number | null, facing: THREE.Quaternion, seat: (i: Item, back: boolean) => void, second: () => boolean) {
     const S = this.skin; this.list = [...this.items].sort((p, q) => +q.shield - +p.shield); this.root.copy(facing); S.move(T); this.keep(); if (this.search) { this.seek(T, ground, seat, second); return; }
-    const v = this.v.slice(); this.put(v, T, seat, second); const c = this.touch(T, ground, 2); this.was = c; if (c < 12 || NOLOCAL) return; const both = this.both; this.arms(T, both); // the table did not see this coming
-    for (let k = 0; k < 2; k++) { let any = false; for (const i of this.list) { if (i.size < .05) continue; const p0 = i.pos.clone(), q0 = i.q.clone(); this.push(i, T, ground); if (i.shield) this.slab.set(i); if (p0.distanceTo(i.pos) > .0015 * T || q0.angleTo(i.q) > .005) { seat(i, true); any = true; S.move(T, i.side); } } if (any && both && second()) S.move(T, 'L'); if (!any) break; }
-    this.arms(T, true); if (this.touch(T, ground, 2) > c * .6) this.put(v, T, seat, second); this.v = v;
+    this.put(this.v, T, seat, second);
   }
-  was = 0; private fine = 0;
+  private fine = 0;
 }
