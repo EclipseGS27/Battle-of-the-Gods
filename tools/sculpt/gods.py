@@ -4,7 +4,7 @@ notgold=lambda c:c[...,0]-c[...,2]<35
 grey=lambda c:(c.min(-1)>98)&(c.max(-1)-c.min(-1)<42)
 # where each head is cut from its body, on the 600x900 sheet (front view; the back outline uses the same x)
 G={
-'ZEUS':dict(lap=13,beard=[(160,108),(440,108),(440,260),(160,260)],crop=(262,0,510),neck=190,long=True,hairsoft=.5,skull=.06,legs=655,legsonly=[(560,760,notgold)],hair=grey,face=[(225,62),(382,62),(386,158),(432,172),(432,420),(165,420),(165,152),(218,140)],
+'ZEUS':dict(lap=13,beard=[(160,108),(440,108),(440,260),(160,260)],crop=(262,0,510),neck=190,long=True,hairsoft=.5,skull=.06,jaw=205,facez=-40,calm=6,legs=655,legsonly=[(560,760,notgold)],hair=grey,face=[(225,62),(382,62),(386,158),(432,172),(432,420),(165,420),(165,152),(218,140)],
   front=[(150,-9),(450,-9),(450,140),(425,165),(372,165),(350,262),(255,262),(235,165),(222,134),(150,134)],
   back=[(150,-9),(450,-9),(450,140),(400,175),(372,220),(325,280),(275,280),(240,222),(226,140),(150,134)]),
 'SEKHMET':dict(crop=(240,0,520),neck=185,long=True,hairsoft=.55,skull=.05,legs=470,sidecloth=1.1,hair=red,jaw=215,facez=-40,calm=8,tail=True,rules=[(lambda X:(X[:,2]<-.105)&(X[:,1]>.38)&(X[:,1]<.66),lambda c:(c[...,1]>85)&(c[...,2]<150)&(c[...,0].astype(int)-c[...,1]<110)&(c[...,0]>140))],
