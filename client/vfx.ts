@@ -151,7 +151,7 @@ const groundFrag = `varying vec2 v; uniform float k, t, seed; uniform vec3 color
 
 export interface Sweep { points: Float32Array; n: number } // n pairs of (inner, tip) in the creature's own space
 export class Vfx {
-  group = new THREE.Group(); trauma = 0; /** What the fight stands on: dust becomes spray on water and straw in a field. */ surface: 'stone' | 'water' | 'grass' = 'stone'; /** Told of everything that strikes the ground. */ struck?: (at: V3, r: number) => void; ripples: { p: V3; t: number; life: number; size: number; power: number }[] = []; impact = 0; on = true;
+  group = new THREE.Group(); trauma = 0; /** What the fight stands on: dust becomes spray on water and straw in a field. */ surface: 'stone' | 'water' | 'grass' | 'snow' | 'marble' = 'stone'; /** Told of everything that strikes the ground. */ struck?: (at: V3, r: number) => void; ripples: { p: V3; t: number; life: number; size: number; power: number }[] = []; impact = 0; on = true;
   private smokes: Ring; private sparkle: Ring; private bits: Record<Bit, Ring>; private live: Live[] = []; private lamps: { l: THREE.PointLight; t: number; life: number; power: number }[] = []; private later: { t: number; f: () => void }[] = [];
   constructor() {
     this.smokes = new Ring(quad, 480, { p0: 4, p1: 4, p2: 4, p3: 4, p4: 4, p5: 4 }); this.group.add(this.smokes.mesh = only(new THREE.Mesh(this.smokes.geo, smokeMaterial()), 8));
@@ -173,6 +173,8 @@ export class Vfx {
   dust(at: V3, r: number, color = '#5c544c', n = 7, heat?: string) {
     if (at.y < .6) this.struck?.(at, r);
     if (this.surface === 'water') { this.smoke('splash', v3(at.x, .34 * r, at.z), { size: r * 1.5, grow: 1.35, life: .62, color: '#bfe6df', alpha: .8 }); this.sparks(at.clone().setY(.08), { n: Math.round(8 + r * 22), color: '#d8fff6', power: .9, speed: 2 + r * 2.4, up: 1.1, life: .6, fall: 13, drag: .7, size: .03, from: r * .4, stretch: .5 }); return; }
+    if (this.surface === 'marble') color = '#cdb39c';
+    if (this.surface === 'snow') { color = '#d3e2f3'; this.sparks(at.clone().setY(.1), { n: Math.round(6 + r * 26), color: '#e6f2ff', power: .9, speed: 1.5 + r * 2, up: .9, life: 1.3, fall: 2.4, drag: 2, size: .028, from: r * .6, stretch: .15 }); }
     if (this.surface === 'grass') { color = '#c79a4a'; n = Math.ceil(n * .6); this.sparks(at.clone().setY(.15), { n: Math.round(6 + r * 26), color: '#f3bd4c', power: .85, speed: 1.6 + r * 2, up: .8, life: 1.5, fall: 1.6, drag: 2.2, size: .034, from: r * .6, stretch: .35 }); }
     this.smoke('dust', v3(at.x, .16 * r, at.z), { size: r * 1.5, grow: 1.7, life: 1.25, color, alpha: .8, heat, power: .8 });
     for (let i = 0; i < n; i++) { const a = (i + rnd()) / n * 6.283, d = v3(Math.cos(a), 0, Math.sin(a)); this.smoke('blast', at.clone().addScaledVector(d, r * .3).setY(.1 * r + .08), { size: r * rnd(.4, .65), grow: 1.9, life: rnd(.8, 1.4), color, alpha: .6, vel: d.multiplyScalar(r * rnd(2.2, 3.6)).setY(rnd(.1, .5)), drag: 4.2, turn: rnd(-.5, .5), spin: rnd(-.8, .8) }); }

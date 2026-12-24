@@ -1,11 +1,10 @@
 // The Fettered Hand: a god was chained to the bottom of a valley, and the valley filled. Teal water, red trees, and one hand still reaching.
 import * as THREE from 'three';
-import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { loader } from './gltf'; import { RULES } from '../src/sim/data'; import { Vista } from './vista'; import type { Surface } from './arena';
 import { AIR, arch, block, boulder, chain, crown, dice, drawn, heading, ink, leafPicture, link, many, range, ridge, rough, sky, spot, toon, tower, Trace, tree } from './toon';
 const SUN: [number, number] = [278, 13], HAND = { round: 300, far: 54, size: .84 }, R = RULES.arena, v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 export class Lake extends Vista {
-  surface: Surface = 'water'; private mirror: Reflector; private wide = 0;
+  surface: Surface = 'water';
   constructor() {
     super({ sun: heading(...SUN), light: '#ffe9b8', shade: '#38606a', haze: '#5f9a98', glare: '#e2e2b4', near: 34, far: 190 }, new Trace(256, .985, .9), { sunRound: SUN[0], lampLow: .25, ground: '#0b3a3e' });
     const air = this.air, g = this.group, line = ink(air, { color: '#071318' }), thin = ink(air, { color: '#0b1c22', width: .0014 }), d = dice(9);
@@ -31,20 +30,10 @@ export class Lake extends Vista {
     const rocks: THREE.Matrix4[] = []; for (let i = 0; i < 34; i++) { const s = d.in(.4, 1.7), p = spot(d.r() * 360, d.in(19, 42), -.25 * s); rocks.push(new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromEuler(new THREE.Euler(d.r(), d.r() * 6, d.r())), v(s * 1.2, s * .7, s))); } g.add(many(boulder(4, 3), stone, rocks, thin));
     this.drift(150, ['#d8361f', '#f0642e', '#a82018'], .1); this.birds(12, 285, 70, 17, '#12262b');
     // the water itself
-    this.mirror = new Reflector(new THREE.CircleGeometry(150, 72), { textureWidth: 640, textureHeight: 360, clipBias: .001, multisample: 2, shader: { name: 'lake', uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null } }, vertexShader: water.v, fragmentShader: water.f } });
-    const m = this.mirror.material as THREE.ShaderMaterial; m.lights = true; Object.assign(m.uniforms, THREE.UniformsUtils.clone(THREE.UniformsLib.lights), air.u, { trace: this.trace.tex, deep: { value: new THREE.Color('#062b31') }, pale: { value: new THREE.Color('#2b7470') } }); this.mirror.rotation.x = -Math.PI / 2; this.mirror.receiveShadow = true; this.mirror.renderOrder = -1; g.add(this.mirror);
+    this.glass(150, WATER, { deep: { value: new THREE.Color('#062b31') }, pale: { value: new THREE.Color('#2b7470') } });
   }
-  before(gl: THREE.WebGLRenderer, dt: number) { super.before(gl, dt); const s = gl.getDrawingBufferSize(new THREE.Vector2()).multiplyScalar(.55).floor(); if (s.x !== this.wide) { this.wide = s.x; this.mirror.getRenderTarget().setSize(Math.max(64, s.x), Math.max(64, s.y)); } }
-  dispose() { super.dispose(); this.mirror.dispose(); }
 }
-const water = {
-  v: `uniform mat4 textureMatrix; varying vec4 at; varying vec3 w;
-    #include <common>
-    #include <shadowmap_pars_vertex>
-    void main(){ vec4 worldPosition = modelMatrix*vec4(position, 1.), mvPosition = viewMatrix*worldPosition; vec3 transformedNormal = normalMatrix*vec3(0., 0., 1.); w = worldPosition.xyz; at = textureMatrix*vec4(position, 1.); gl_Position = projectionMatrix*mvPosition;
-    #include <shadowmap_vertex>
-    }`,
-  f: `#include <common>
+const WATER = `#include <common>
     #include <packing>
     #include <bsdfs>
     #include <lights_pars_begin>
@@ -70,4 +59,4 @@ const water = {
       k = air(k, w); gl_FragColor = vec4(mix(k, omen(k), .8), 1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
-    }` };
+    }`;

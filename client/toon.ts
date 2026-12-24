@@ -26,12 +26,12 @@ const END = `
   #include <colorspace_fragment>
 `;
 
-export interface Look { /** How rough the brush is, 0 to 1. */ brush?: number; /** Size of the marks on the stone. */ grain?: number; /** Layers of rock. */ strata?: number; /** Light let through from behind, for leaves. */ through?: number; /** Colour that grows on what faces up. */ moss?: string; /** Alpha picture, for leaves. */ map?: THREE.Texture; /** Lit eyes and runes: the green of the vertex colour. */ runes?: boolean; color?: string; colors?: boolean; ink?: number; double?: boolean; /** Leaves and hanging things: how far the wind moves them. */ wind?: number; /** 0 to 1: lit from beside the camera rather than from the sun, so that land with the sun behind you is not flat. */ side?: number }
+export interface Look { /** Courses of cut stone this tall, laid along every wall. */ brick?: number; /** How rough the brush is, 0 to 1. */ brush?: number; /** Size of the marks on the stone. */ grain?: number; /** Layers of rock. */ strata?: number; /** Light let through from behind, for leaves. */ through?: number; /** Colour that grows on what faces up. */ moss?: string; /** Alpha picture, for leaves. */ map?: THREE.Texture; /** Lit eyes and runes: the green of the vertex colour. */ runes?: boolean; color?: string; colors?: boolean; ink?: number; double?: boolean; /** Leaves and hanging things: how far the wind moves them. */ wind?: number; /** 0 to 1: lit from beside the camera rather than from the sun, so that land with the sun behind you is not flat. */ side?: number }
 /** Three flat tones with a ragged edge between them, the way a background painter blocks in rock. */
 export function toon(air: Air, o: Look = {}) {
   return new THREE.ShaderMaterial({
-    side: o.double || o.map ? THREE.DoubleSide : THREE.FrontSide, defines: { ...(o.map && { LEAF: 1 }), ...(o.runes && { RUNES: 1 }), ...(o.moss && { MOSS: 1 }), ...(o.colors && { TINTED: 1 }) },
-    uniforms: { ...air.u, base: { value: new THREE.Color(o.color ?? '#ffffff') }, moss: { value: new THREE.Color(o.moss ?? '#000') }, brush: { value: o.brush ?? .5 }, size: { value: o.grain ?? .12 }, strata: { value: o.strata ?? 0 }, through: { value: o.through ?? 0 }, wind: { value: o.wind ?? 0 }, side: { value: o.side ?? .3 }, map: { value: o.map ?? null } },
+    side: o.double || o.map ? THREE.DoubleSide : THREE.FrontSide, defines: { ...(o.map && { LEAF: 1 }), ...(o.runes && { RUNES: 1 }), ...(o.moss && { MOSS: 1 }), ...(o.brick && { BRICK: 1 }), ...(o.colors && { TINTED: 1 }) },
+    uniforms: { ...air.u, base: { value: new THREE.Color(o.color ?? '#ffffff') }, moss: { value: new THREE.Color(o.moss ?? '#000') }, brush: { value: o.brush ?? .5 }, size: { value: o.grain ?? .12 }, strata: { value: o.strata ?? 0 }, through: { value: o.through ?? 0 }, wind: { value: o.wind ?? 0 }, brick: { value: o.brick ?? 1 }, side: { value: o.side ?? .3 }, map: { value: o.map ?? null } },
     vertexShader: `uniform float t, wind; varying vec3 w, n, c; varying vec2 u; varying float tone;
       #ifdef TINTED
         attribute vec3 color;
@@ -47,7 +47,7 @@ export function toon(air: Air, o: Look = {}) {
           c *= instanceColor;
         #endif
         vec4 p = m*vec4(position, 1.); if (wind > 0.) { float g = sin(t*1.7 + p.x*.23 + p.z*.31) + .5*sin(t*4.1 + p.x*1.3 + p.y); p.xyz += vec3(g, .3*g, g*.6)*wind; } w = p.xyz; n = normalize(mat3(m)*normal); gl_Position = projectionMatrix*viewMatrix*p; }`,
-    fragmentShader: `${AIR} uniform vec3 base, moss; uniform float brush, size, strata, through, side; uniform sampler2D map; varying vec3 w, n, c; varying vec2 u; varying float tone;
+    fragmentShader: `${AIR} uniform vec3 base, moss; uniform float brush, size, strata, through, side, brick; uniform sampler2D map; varying vec3 w, n, c; varying vec2 u; varying float tone;
       void main(){ vec3 N = normalize(n), a = abs(N); 
         #ifdef LEAF
           if (texture2D(map, u).a < .5) discard; vec3 b = base*c; float g = .5;
@@ -64,6 +64,9 @@ export function toon(air: Air, o: Look = {}) {
           #endif
           b *= mix(1., .74, smoothstep(.5, .54, g4.b*.6 + f4.r*.4)*brush); if (strata > 0.) { float s = sin(w.y*strata + g4.r*7.); b *= 1. - .3*smoothstep(.72, .8, s)*(1. - a.y); }
           b *= 1. - .55*brush*smoothstep(.075, .045, abs(g4.g - .5) + .1*f4.r);
+          #ifdef BRICK
+            { vec2 z = vec2(dot(w, normalize(vec3(N.z, .0001, -N.x))), w.y)/brick; float row = floor(z.y); z.x = z.x*.5 + fract(row*.5) + .13*sin(row*5.1); vec2 e = abs(fract(z) - .5), f = fwidth(z)*1.1; float seam = max(smoothstep(.5 - .03 - f.x, .5 - .02, e.x), smoothstep(.5 - .05 - f.y, .5 - .04, e.y))*(1. - smoothstep(.12, .4, max(f.x, f.y)))*step(a.y, .5); float id = fract(sin(dot(floor(z), vec2(12.9, 78.2)))*437.5); b *= 1. - .42*seam; b *= 1. - .16*step(.72, id)*step(a.y, .5)*(1. - smoothstep(.12, .4, f.y)); }
+          #endif
           #ifdef MOSS
             b = mix(b, moss*(.8 + .4*step(.5, f4.r)), smoothstep(.5, .56, N.y + (g - .5)*1.1));
           #endif
@@ -105,17 +108,48 @@ export function drawn(g: THREE.BufferGeometry, m: THREE.Material, line?: THREE.M
 export function many(g: THREE.BufferGeometry, m: THREE.Material, at: THREE.Matrix4[], line?: THREE.Material, colors?: THREE.Color[]) { const o = new THREE.Group(); for (const x of line ? [m, line] : [m]) { const q = new THREE.InstancedMesh(g, x, at.length); at.forEach((k, i) => q.setMatrixAt(i, k)); if (colors && x === m) colors.forEach((c, i) => q.setColorAt(i, c)); q.frustumCulled = false; o.add(q); } return o; }
 
 /** The whole sky: a painted gradient, a flat bright sun, and the clouds from tools/sculpt.py laid over it in three tones. */
-export function sky(air: Air, o: { clouds: string; up: string; mid: string; low: string; cloud: [string, string, string]; disc: string; size: number; /** A smaller, paler sun, degrees from the first. */ twin?: number }) {
+export function sky(air: Air, o: { clouds: string; up: string; mid: string; low: string; cloud: [string, string, string]; disc: string; size: number; /** A smaller, paler sun, degrees from the first. */ twin?: number; /** 0 to 1: how many stars. */ stars?: number; /** The disc is a moon, with seas on it. */ moon?: boolean; /** Curtains of light. */ aurora?: boolean; /** The sun is a lie: a Wrath puts it out, and shows the night behind it. */ lie?: boolean }) {
   const map = new THREE.TextureLoader().load(`./env/${o.clouds}.webp`); map.wrapS = THREE.RepeatWrapping; map.generateMipmaps = false; map.minFilter = THREE.LinearFilter; map.colorSpace = THREE.NoColorSpace; const c = (x: string) => ({ value: new THREE.Color(x) }), s2 = air.p.sun.clone().applyAxisAngle(v(0, 1, 0), (o.twin ?? 0) * PI / 180); s2.y *= .72; s2.normalize();
-  const m = new THREE.Mesh(new THREE.SphereGeometry(300, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { ...air.u, clouds: { value: map }, up: c(o.up), mid: c(o.mid), low: c(o.low), c0: c(o.cloud[0]), c1: c(o.cloud[1]), c2: c(o.cloud[2]), disc: c(o.disc), size: { value: cos(o.size * PI / 180) }, sun2: { value: s2 }, size2: { value: o.twin ? cos(o.size * .5 * PI / 180) : 2 } },
+  const m = new THREE.Mesh(new THREE.SphereGeometry(300, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, defines: { ...(o.moon && { MOON: 1 }), ...(o.aurora && { AURORA: 1 }), ...(o.lie && { LIE: 1 }) }, uniforms: { ...air.u, stars: { value: o.stars ?? 0 }, clouds: { value: map }, up: c(o.up), mid: c(o.mid), low: c(o.low), c0: c(o.cloud[0]), c1: c(o.cloud[1]), c2: c(o.cloud[2]), disc: c(o.disc), size: { value: cos(o.size * PI / 180) }, sun2: { value: s2 }, size2: { value: o.twin ? cos(o.size * .5 * PI / 180) : 2 } },
     vertexShader: 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix*mat4(mat3(viewMatrix))*vec4(position, 1.); gl_Position = p.xyww; }',
-    fragmentShader: `${AIR} varying vec3 d; uniform sampler2D clouds; uniform vec3 up, mid, low, c0, c1, c2, disc, sun2; uniform float size, size2;
+    fragmentShader: `${AIR} varying vec3 d; uniform sampler2D clouds; uniform vec3 up, mid, low, c0, c1, c2, disc, sun2; uniform float size, size2, stars;
+      float star(vec3 n){ vec2 p = vec2(atan(n.z, n.x)*46., asin(n.y)*46.); vec2 c = floor(p), f = fract(p) - .5; float a = fract(sin(dot(c, vec2(127.1, 311.7)))*43758.5), b = fract(a*91.7); f -= (vec2(b, fract(b*37.)) - .5)*.7; f.x *= max(.2, sqrt(1. - n.y*n.y)); float s = step(.72, a)*(.6 + .4*sin(t*(1. + 3.*b) + a*40.)), l = length(f), g = .025 + .06*b*b; return s*(smoothstep(g, g*.6, l) + .5*step(.93, a)*smoothstep(.012, .0, min(abs(f.x), abs(f.y)))*smoothstep(.3, .0, l)); }
       void main(){ vec3 n = normalize(d); float h = max(0., n.y), e = asin(clamp(n.y, -1., 1.))*57.2958, q = max(0., dot(n, sun)); vec3 k = mix(low, mid, smoothstep(0., .22, h)); k = mix(k, up, smoothstep(.16, .75, h)); k = mix(k, glare, pow(q, 9.)*.62*(1. - dark));
         float br = texture2D(grain, vec2(atan(n.z, n.x)*.9, h*3.)).r; k *= .97 + .06*step(.5, br);
-        float on = smoothstep(size - .0006, size, dot(n, sun)), on2 = smoothstep(size2 - .0004, size2, dot(n, sun2)); k = mix(k, disc, on); k += light*(pow(q, 260.)*.9 + pow(q, 36.)*.16)*(1. - dark);
+        k += light*star(n)*(stars
+          #ifdef LIE
+            + dark*1.2
+          #endif
+          )*smoothstep(.03, .2, n.y);
+        #ifdef AURORA
+          { float az = atan(n.z, n.x); for (int i = 0; i < 3; i++) { float f = float(i), x = az*(.55 + .1*f) + f*.37, c = .17 + .09*f + .12*(texture2D(grain, vec2(x*.32, t*.004 + f*.3)).r - .5)*2.; float up = (n.y - c), ray = texture2D(grain, vec2(x*2.6 + t*.006, .2*f + t*.003)).r, fold = smoothstep(.42, .62, texture2D(grain, vec2(x*.5 - t*.004, .7 + f*.2)).r); float b = smoothstep(-.012, .0, up)*exp(-max(0., up)*(7. + 9.*ray))*fold; b = floor(b*5. + .35)/5.; k += mix(vec3(.05, .55, .42), vec3(.32, .16, .62), smoothstep(.02, .2, up))*b*(.55 - .12*f)*(1. - .5*dark); } }
+        #endif
+        float on = smoothstep(size - .0006, size, dot(n, sun)), on2 = smoothstep(size2 - .0004, size2, dot(n, sun2)); 
+        vec3 face = disc; 
+        #ifdef MOON
+          { vec3 s1 = normalize(cross(vec3(0., 1., 0.), sun)), s3 = cross(sun, s1); vec2 m = vec2(dot(n, s1), dot(n, s3))/sqrt(1. - size*size); float seas = texture2D(grain, m*.17 + .23).r, pit = texture2D(grain, m*.32 + .61).g; face *= mix(1., .74, smoothstep(.5, .53, seas)); face *= mix(1., .86, smoothstep(.17, .14, pit)); face *= mix(1., .7, smoothstep(.55, .6, dot(m, vec2(.35, -.6)) + .35*dot(m, m))); }
+        #endif
+        k = mix(k, face, on);
+        #ifdef MOON
+          k += light*(pow(q, 90.)*.12 + pow(q, 12.)*.05)*(1. - on)*(1. - dark);
+        #else
+          k += light*(pow(q, 260.)*.9 + pow(q, 36.)*.16)*(1. - dark)
+          #ifdef LIE
+            *.28
+          #endif
+          ;
+        #endif
         vec3 s = texture2D(clouds, vec2(atan(n.z, n.x)/6.28318 + t*.00012, clamp(e/62., .002, .998))).rgb; float a = smoothstep(.3, .62, s.g)*step(e, 62.);
+        #ifdef LIE
+          a *= 1. - .8*dark;
+        #endif
+
         vec3 cl = mix(c0, c1, smoothstep(.3, .36, s.r)); cl = mix(cl, c2, smoothstep(.56, .62, s.r)); cl = mix(cl, c2*1.12, smoothstep(.8, .85, s.r)); float edge = smoothstep(.95, .6, s.g); cl += light*pow(q, 10.)*(.12 + .55*edge); cl = mix(cl, hazeAt(d), (1. - smoothstep(0., .26, h))*.62*(1. - .6*s.b)); 
-        k = mix(k, cl, a*(.55 + .45*min(1., s.b + .5))); k = mix(k, disc*.92, on2*.85); if (size2 < 1.5) k += light*pow(max(0., dot(n, sun2)), 500.)*.3*(1. - dark); k = mix(k, hazeAt(d), smoothstep(.05, 0., n.y)*.9); gl_FragColor = vec4(omen(k), 1.); ${END} }` })); m.renderOrder = -10; m.frustumCulled = false; return m;
+        k = mix(k, cl, a*(.55 + .45*min(1., s.b + .5))); k = mix(k, disc*.92, on2*.85); if (size2 < 1.5) k += light*pow(max(0., dot(n, sun2)), 500.)*.3*(1. - dark); k = mix(k, hazeAt(d), smoothstep(.05, 0., n.y)*.9); k = omen(k);
+        #ifdef LIE
+          { float d0 = acos(clamp(dot(n, sun), -1., 1.))/acos(size), a = atan(n.y - sun.y, dot(n.xz, vec2(-sun.z, sun.x))), ray = texture2D(grain, vec2(a*.9, t*.02)).b; k = mix(k, vec3(0.), dark*smoothstep(1.32, 1.28, d0)); k += (mood + .15)*dark*(2.6*smoothstep(1.27, 1.31, d0)*smoothstep(1.5, 1.32, d0) + 1.1*smoothstep(1.27, 1.31, d0)*exp(-(d0 - 1.3)*(1.1 + 3.*ray))); }
+        #endif
+        gl_FragColor = vec4(k, 1.); ${END} }` })); m.renderOrder = -10; m.frustumCulled = false; return m;
 }
 
 /** What the ground remembers. Red: the height of the water, or how hard the grass is blown. Green: its speed. Blue: how flat it has been trodden. */

@@ -1,6 +1,7 @@
-"""Makes the two things of the open-air stages that are too slow to make while the game loads.
+"""Makes the things of the open-air stages that are too slow to make while the game loads.
   python3 tools/sculpt.py hand    the giant stone hand of the lake   -> client/public/env/hand.glb
-  python3 tools/sculpt.py skies   the clouds of the lake and the field -> client/public/env/sky-*.webp
+  python3 tools/sculpt.py warden  the hooded statue of the plaza and the ice -> client/public/env/warden.glb
+  python3 tools/sculpt.py skies   the clouds -> client/public/env/sky-*.webp
 Needs numpy, pillow, scikit-image, scipy and fast-simplification. No photographs and no picture generators: everything here is arithmetic."""
 import json, struct, sys
 import numpy as np
@@ -36,8 +37,6 @@ def fingers():
     return out
 
 def hand():
-    from skimage.measure import marching_cubes
-    import fast_simplification
     st = .11; lo, hi = np.array([-7., -5.5, -4.5]), np.array([10.5, 22.5, 9.]); ax = [np.arange(lo[i], hi[i], st, 'f') for i in range(3)]; p = np.stack(np.meshgrid(*ax, indexing='ij'), -1)
     d = capsule(p, (0, -7, -.3), (0, 1, -.1), 2.7, 2.35, 1.25); fs = fingers()
     for (j, r), w in zip(fs[:4], (1.5, 1.45, 1.4, 1.35)): d = smin(d, capsule(p, (j[0][0] * .55, 1.2, 0), j[0], 1.75, w, 1.2), .9)
@@ -59,19 +58,43 @@ def hand():
     d = np.where(front, smax(d, -np.maximum(np.abs(lens) - .13, 1.1 - p[..., 2]), .1), d); iris = np.hypot(e[..., 0], e[..., 1]); d = np.where(front, smax(d, -np.maximum(iris - .52, 1.05 - p[..., 2]), .08), d)
     # weather, chisel marks and cracks
     d += (value(p, .9, 1) - .5) * .34 + (value(p, 2.6, 2) - .5) * .16; crack = np.abs(value(p, .55, 3) - .5) + .35 * np.abs(value(p, 1.7, 4) - .5); d += .3 * np.clip(1 - crack / .045, 0, 1); d += .12 * np.floor(value(p, 1.4, 5) * 4) / 4
-    v, f, n, _ = marching_cubes(d, 0, spacing=(st,) * 3); v = v + lo; f = f[:, ::-1]
-    v, f = fast_simplification.simplify(v.astype('f'), f.astype('i4'), target_count=26000); v = v.astype('d')
+    def eye(v): lx = np.maximum(np.hypot(v[:, 0] + .25, v[:, 1] - 7.45), np.hypot(v[:, 0] + .25, v[:, 1] - 4.35)) - 2.45; return np.maximum(((np.hypot(v[:, 0] + .25, v[:, 1] - 5.9) < .5) & (v[:, 2] > .8)), .55 * ((np.abs(lx) < .13) & (v[:, 2] > .8)))
+    carve('hand', d, lo, st, 26000, eye)
+
+def carve(name, d, lo, st, faces, lit):
+    """From a solid to a mesh. The vertex colours: red, how open each spot is to the sky; green, what glows during a Wrath."""
+    from skimage.measure import marching_cubes
+    from scipy.ndimage import map_coordinates
+    import fast_simplification
+    v, f, n, _ = marching_cubes(d, 0, spacing=(st,) * 3); v = v + lo; f = f[:, ::-1]; v, f = fast_simplification.simplify(v.astype('f'), f.astype('i4'), target_count=faces); v = v.astype('d')
     t = v[f]; fn = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); n = np.zeros_like(v)
     for i in range(3): np.add.at(n, f[:, i], fn)
-    n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9
-    # how open each spot is to the sky, and where the eye is
-    from scipy.ndimage import map_coordinates
-    at = lambda q: map_coordinates(d, ((q - lo) / st).T, order=1, mode='nearest'); 
+    n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9; at = lambda q: map_coordinates(d, ((q - lo) / st).T, order=1, mode='nearest')
     if (at(v + n * .3) - at(v - n * .3)).mean() < 0: f = f[:, ::-1]; n = -n
     ao = np.ones(len(v))
     for s, w in ((.25, .5), (.6, .4), (1.4, .35), (2.6, .3)): ao -= w * np.clip(1 - at(v + n * s) / s, 0, 1)
-    eye = ((np.hypot(v[:, 0] + .25, v[:, 1] - 5.9) < .5) & (v[:, 2] > .8)).astype('f'); lx = np.maximum(np.hypot(v[:, 0] + .25, v[:, 1] - 7.45), np.hypot(v[:, 0] + .25, v[:, 1] - 4.35)) - 2.45; eye = np.maximum(eye, .55 * ((np.abs(lx) < .13) & (v[:, 2] > .8)))
-    write(OUT + 'hand.glb', v, n, np.stack([np.clip(ao, 0, 1), eye, 0 * eye], 1), f); print('hand', len(v), 'points', len(f), 'triangles')
+    e = lit(v).astype('f'); write(OUT + name + '.glb', v, n, np.stack([np.clip(ao, 0, 1), e, 0 * e], 1), f); print(name, len(v), 'points', len(f), 'triangles')
+
+def warden():
+    """A robed giant, hooded, leaning on a sword: 20 units tall, facing +z."""
+    st = .14; lo, hi = np.array([-5.4, -.6, -4.4]), np.array([5.4, 22.4, 4.8]); p = np.stack(np.meshgrid(*[np.arange(lo[i], hi[i], st, 'f') for i in range(3)], indexing='ij'), -1); x, y, z = p[..., 0], p[..., 1], p[..., 2]
+    a = np.arctan2(z, x); low = np.clip(1 - y / 12.5, 0, 1); fold = (.3 * np.sin(a * 13 + .35 * y + 1.6 * value(p, .3, 11)) + .13 * np.sin(a * 29 - .5 * y)) * low
+    d = capsule(p, (0, 0, -.2), (0, 11.5, -.1), 3.5, 1.75, 1.18) - fold; d = np.maximum(d, -y - .3); d = smin(d, capsule(p, (0, 10.8, 0), (0, 13.4, 0), 1.9, 2.05, 1.2), .7)
+    belt = np.abs(y - 10.6) - .28; d = np.minimum(d, np.maximum(capsule(p, (0, 10, 0), (0, 11.4, 0), 2.12, 2.0, 1.2), belt))
+    for s in (-1, 1):
+        d = smin(d, capsule(p, (s * 2.2, 13.4, .1), (s * 2.75, 10.9, 1.1), .8, .72), .3); d = smin(d, capsule(p, (s * 2.75, 10.9, 1.1), (s * .75, 11.5, 2.85), .74, .4), .2); d = smin(d, ball(p, (s * .3, 11.5 + .3 * s, 3.0), (.5, .42, .5)), .12)
+    # a mantle over the shoulders, its hem hanging in points
+    hem = 12.5 + .9 * np.abs(np.sin(a * 4.5)); m = capsule(p, (0, 15.4, 0), (0, 12.6, .1), 1.3, 2.7, 1.3) - .1 * np.sin(a * 18) * np.clip((15 - y) / 3, 0, 1); d = smin(d, np.maximum(m, hem - y), .12)
+    # the sword it leans on
+    d = np.minimum(d, np.maximum(np.abs(x) + 1.9 * np.abs(z - 3) - .78, np.maximum(-y - .3, y - 9.2))); d = np.minimum(d, capsule(p, (-2.1, 9.05, 3), (2.1, 9.05, 3), .3, .3)); d = np.minimum(d, capsule(p, (0, 9, 3), (0, 11.6, 3), .24, .24)); d = np.minimum(d, ball(p, (0, 11.9, 3), (.5, .5, .4)))
+    # hood, and nothing in it but two eyes
+    hood = smin(ball(p, (0, 16.7, .2), (1.75, 2.15, 1.85)), capsule(p, (0, 14.9, .1), (0, 13.9, .2), 1.8, 2.4, 1.2), .7); hood = smin(hood, capsule(p, (0, 18.1, -.2), (0, 19.5, -1.1), .9, .15), .6); hood = smax(hood, -ball(p, (0, 16.4, 1.9), (1.12, 1.6, 1.75)), .12); hood = np.minimum(hood, ball(p, (0, 16.3, .3), (.8, 1.2, .8)))
+    d = smin(d, hood, .15)
+    # rays behind the head: whoever it was, it was prayed to
+    for i in range(9): t = np.radians(-80 + 20 * i); L = 4.5 if i % 2 == 0 else 3.5; d = np.minimum(d, capsule(p, (0, 16.8, -1), (np.sin(t) * L, 16.8 + np.cos(t) * L, -1.1), .3, .09))
+    r = np.hypot(x, y - 16.8); d = np.minimum(d, np.hypot(r - 2.7, z + 1.05) - .17)
+    d += (value(p, .8, 12) - .5) * .2 + (value(p, 2.4, 13) - .5) * .1; crack = np.abs(value(p, .5, 14) - .5) + .35 * np.abs(value(p, 1.6, 15) - .5); d += .22 * np.clip(1 - crack / .035, 0, 1)
+    carve('warden', d, lo, st, 17000, lambda v: (np.minimum(np.hypot(v[:, 0] - .36, (v[:, 1] - 16.6) * 1.6), np.hypot(v[:, 0] + .36, (v[:, 1] - 16.6) * 1.6)) < .3) & (v[:, 2] > .6) & (v[:, 2] < 1.5))
 
 def write(path, v, n, c, f):
     parts = [v.astype('<f4'), n.astype('<f4'), np.concatenate([c, np.ones((len(c), 1))], 1).astype('<f4'), f.astype('<u4').reshape(-1)]; blob = b''.join(x.tobytes() for x in parts); at = 0; views = []
@@ -115,6 +138,9 @@ def sky(name, sun, clouds, seed, streaks):
 def skies():
     r = np.random.default_rng(12); C = [(r.uniform(0, 360), r.uniform(0, 3), r.uniform(4, 8), r.uniform(2, 3.6), .2 + .2 * r.random()) for _ in range(22)]; sky('lake', (LAKE_SUN), C, 3, .9)
     r = np.random.default_rng(31); C = [(r.uniform(0, 360), r.uniform(-1, 3), r.uniform(5, 9), r.uniform(1.4, 2.6), .1 + .2 * r.random()) for _ in range(20)] + [(i * 40 + r.uniform(-9, 9), r.uniform(5, 13), r.uniform(11, 17), r.uniform(1.3, 2.3), .5 + .5 * r.random()) for i in range(9)]; sky('field', (FIELD_SUN), C, 9, .5)
-# where each sun stands: degrees round from +x towards +z, degrees up. The same numbers are in lake.ts and field.ts
-LAKE_SUN, FIELD_SUN = (278., 13.), (294., 11.)
-if __name__ == '__main__': [dict(hand=hand, skies=skies)[k]() for k in sys.argv[1:] or ['hand', 'skies']]
+
+def skies2():
+    r = np.random.default_rng(77); C = [(r.uniform(0, 360), r.uniform(-1, 2), r.uniform(5, 10), r.uniform(2, 3.4), .1 + .2 * r.random()) for _ in range(24)] + [(a, b, k, 1.5, .6 + .4 * r.random()) for a, b, k in ((235, 5, 19), (264, 3, 12), (345, 4, 16), (20, 7, 13), (70, 3, 20), (125, 6, 14), (175, 4, 19))]; sky('dusk', DUSK_SUN, C, 17, 1.)
+# where each sun stands: degrees round from +x towards +z, degrees up. The same numbers are in lake.ts, field.ts and plaza.ts
+LAKE_SUN, FIELD_SUN, DUSK_SUN = (278., 13.), (294., 11.), (293., 9.)
+if __name__ == '__main__': [dict(hand=hand, warden=warden, skies=skies, dusk=skies2)[k]() for k in sys.argv[1:] or ['hand', 'warden', 'skies', 'dusk']]

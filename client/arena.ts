@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { loader, blobs } from './gltf';
 import { noise } from './vfx';
 import { RULES } from '../src/sim/data';
-export type Surface = 'stone' | 'water' | 'grass';
+export type Surface = 'stone' | 'water' | 'grass' | 'snow' | 'marble';
 export interface Arena {
   group: THREE.Group; /** What a blow throws up from the ground. */ surface: Surface;
   /** The horizon takes the colours of the gods in proportion to the Worship they hold. */
