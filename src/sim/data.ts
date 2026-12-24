@@ -134,7 +134,7 @@ export const GODS: Record<GodId, God> = {
     m2: { name: 'A Thousand Masks', total: 38, cost: 40, when: [2, 11], behind: 14, safe: [4, 18], hits: [{ at: 21, len: 4, f: .9, up: 1, r: 1.4, dmg: 75, stun: 38, kb: 9, lift: 6, w: .65 }] },
     m3: { name: 'Hole in the World', total: 40, cost: 50, when: [0, 8], cast: [{ at: 18, k: 'orb', f: 1.4 }] },
     wrath: { name: 'The Court of Azathoth', total: 224, safe: [0, 224], cast: [{ at: 6, k: 'maw', on: 'target' }] } } },
-  Hastur: { name: 'Hastur', title: 'He Who Is Not to Be Named', about: 'Keeps you at arm\'s length, and his arms are very long. Do not let him finish the word.', color: '#ffb21a', run: 1, weight: 1, ease: 1, tall: 2.3, likes: 3.3, might: 0.935,
+  Hastur: { name: 'Hastur', title: 'He Who Is Not to Be Named', about: 'Keeps you at arm\'s length, and his arms are very long. Do not let him finish the word.', color: '#ffb21a', run: 1, weight: 1, ease: 1, tall: 2.3, likes: 3.3, might: 0.949,
     rule: { name: 'The Name', about: 'Each blow writes a letter of your name over them. At the sixth it is spoken, and every Sign goes off.', full: 6 },
     string: ['l1', 'l2', 'l3'], air: ['a1', 'a2'], jumps: 2, hover: true, dash: { kind: 'glide', frames: 28, safe: 12, speed: 16.5, cost: 25 }, moves: {
     l1: along(blow(9, 28, 0, .8, 28, { kb: 2.4, w: .32 }, { rush: [2, 9, 6] }), 1, 2.3, 3.3), l2: along(blow(9, 29, 0, .8, 32, { kb: 2.4, stun: 29, w: .34 }, { rush: [2, 9, 6] }), 1, 2.3, 3.3), l3: blow(13, 42, 0, 2.9, 62, { kb: 15, lift: 6, w: .62, stun: 34, len: 4 }, { rush: [2, 13, 6] }),
