@@ -12,7 +12,7 @@ export type Mark = [key: string, t: number, weight: number, loop?: boolean];
 export const marks = (f: Fighter, t: number, run: number, speed: number, seed: number, still: number): Mark[] => { const u = ((run / (2 * Math.PI)) % 1 + 1) % 1;
   if (f.act === 'idle') { const k = Math.min(1, speed / 3), a: Mark = ['idle', t % still, 1 - k], b: Mark = ['run', u * LOOP, k, true]; return k < .02 ? [a] : k > .98 ? [b] : [a, b]; }
   if (f.act === 'guard') { const k = Math.min(1, speed / 2.5), a: Mark = ['guard', t, 1 - k], b: Mark = ['guardrun', u * LOOP, k, true]; return k < .02 ? [a] : k > .98 ? [b] : [a, b]; }
-  if (f.act === 'hurt') return [[`hurt${seed % 6}`, t, 1]]; if (f.act === 'fly') return [[`fly${f.vy > 0 ? 1 : 0}`, t, 1]]; return [[f.act, t, 1]]; };
+  if (f.act === 'hurt') return [[`hurt${seed % 6}`, t, 1]]; return [[f.act, t, 1]]; };
 /** How many frames a stride counts for in the table. */
 export const LOOP = 48;
 export function fit(god: GodId, list: Mark[], act = list[0][0], at = list[0][1]): Fit | undefined {

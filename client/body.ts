@@ -118,10 +118,10 @@ export class Body {
   /** For pictures: cloth hangs where the bones are now. */
   settleCloth() { for (const d of this.drags) { d.reset(); d.tick(1e-3, 21, .34); } }
   /** Stand still at once, without the springs swinging there. */
-  reset() { this.state.clear(); this.chase.clear(); this.worn = false; this.settle.forget(); this.act = ''; this.gap.length = 0; this.shown = null; for (const d of this.drags) d.reset(); }
+  reset() { this.state.clear(); this.chase.clear(); this.worn = false; this.settle.forget(); this.act = ''; this.gap.length = 0; this.shown = this.still = null; for (const d of this.drags) d.reset(); }
   // --- from one move to the next. Every move is played exactly as it was worked out beforehand, from standing still or from the air, whatever came before it: only so is
   // it known that nothing goes through anything. What the last picture had different is laid over it, moving on as it was moving, and is gone in a tenth of a second.
-  private act = ''; private at = 0; private shown: Float32Array | null = null; private going: Float32Array | null = null; private gap: { i: number; x: THREE.Vector3; v: THREE.Vector3; q: boolean }[] = []; private since = 0; private parts: { o: THREE.Object3D; p: boolean }[] = [];
+  private still: Float32Array | null = null; private act = ''; private at = 0; private shown: Float32Array | null = null; private going: Float32Array | null = null; private gap: { i: number; x: THREE.Vector3; v: THREE.Vector3; q: boolean }[] = []; private since = 0; private parts: { o: THREE.Object3D; p: boolean }[] = [];
   /** Standing still or in the air for most, and for the rest the move it follows in a real fight, broken off when people break it off. */
   private home(act: string): Home { const all = this.a.homes ??= {}, from = BEFORE[act], key = from ? act : /^(a1|air|dive)$/.test(act) ? 'air' : 'idle'; if (all[key]) return all[key];
     const b = new Body(this.a, this.tall, '#fff', true), f = { ...new Fight('war', [this.a.name as GodId, 'Cthulhu']).fs[0] }; b.raw = true; if (from) { b.set(this.home(from[0])); f.act = from[0] as typeof f.act; for (let t = 0; t < from[1]; t++) { f.t = t; b.tick(1 / 60, pose(f, t, 0, 0, 0), false); } } else { f.act = key as typeof f.act; f.t = 0; for (let i = 0; i < 24; i++) b.tick(1 / 60, pose(f, 0, 0, 0, 0), false); }
@@ -152,10 +152,12 @@ export class Body {
   }
   /** Where the weapon in this hand is: 1 its head, -1 its foot. */
   tip(s: 'L' | 'R', end = 1, out = new THREE.Vector3()) { const h = this.arms.find((x) => x.s === s && x.spec.grip); if (!h) return this.bone(`${s}_Hand`, .06, out); const g = (h.o as THREE.Mesh).geometry; if (!g.boundingBox) g.computeBoundingBox(); return h.o.localToWorld(out.set(0, end > 0 ? g.boundingBox!.max.y * end : -g.boundingBox!.min.y * end, 0)); }
-  /** stiff: redraw on every second frame only. */
+  /** stiff: show a new picture on every second frame only. */
   tick(dt: number, p: P, stiff: boolean) {
-    const k = this.skin; k.time.value += dt; k.flash.value = Math.max(0, k.flash.value - dt * 7); this.owed += dt; if (stiff && this.owed < 1 / 30 - .002) return; dt = Math.min(.1, this.owed); this.owed = 0; if (!dt) return;
-    const F_ = p.fit, fresh = !!F_ && this.act !== '' && (F_.act !== this.act || F_.t < this.at - 2); if (fresh) { this.set(this.home(F_!.act.replace(/\d$/, (d) => (F_!.act.startsWith('hurt') ? '' : d)))); this.settle.begin(F_!.key); } if (F_) { this.act = F_.act; this.at = F_.t; }
+    const k = this.skin; k.time.value += dt; k.flash.value = Math.max(0, k.flash.value - dt * 7); dt = Math.min(.1, dt); if (!dt) return;
+    const F_ = p.fit, fresh = !!F_ && (this.act !== '' || !this.pure) && (F_.act !== this.act || F_.t < this.at - 2); if (fresh) { this.set(this.home(F_!.act.replace(/\d$/, (d) => (F_!.act.startsWith('hurt') ? '' : d)))); this.settle.begin(F_!.key); } const real = dt;
+    // joints go by the move's own clock, not by the wall's: a blow that stops for a moment, or a slow machine, must not leave a weapon behind the place it was tried in
+    if (F_) { dt = fresh ? Math.min(.1, (F_.t + 1) / 60) : F_.act !== this.act || !F_.t ? dt : Math.max(0, Math.min(.1, (F_.t - this.at) / 60)); this.act = F_.act; this.at = fresh ? F_.t : Math.max(this.at < F_.t + 2 ? this.at : 0, F_.t); }
     for (const [b, r] of this.base) b.quaternion.copy(r); if (this.hip) this.hip.position.copy(this.base.size ? this.hipAt : this.hip.position);
     this.mixer.update(dt); if (!this.base.size) for (const b of this.bones.values()) this.base.set(b, b.quaternion); for (const b of this.bones.values()) this.base.set(b, b.quaternion.clone()); if (this.hip) this.hipAt.copy(this.hip.position);
     k.fury.value += ((p.fury ?? 0) - k.fury.value) * Math.min(1, dt * 9); const v0 = [0, 0, 0], lean = p.lean ?? 0, tw = p.twist ?? 0, sd = p.side ?? 0, hd = p.head ?? v0, w = p.waist ?? v0;
@@ -172,7 +174,10 @@ export class Body {
     const drop = mv[2]; if (this.hip?.parent) { const up = this.a.rest.get('Hip'); if (up) this.hip.position.add(c.set(0, drop, 0).applyQuaternion(down.copy(up).invert())); }
     this.root.updateMatrixWorld(true); const M_ = p.motion; this.wear(M_, dt); const k_ = this.k.legs, pl = (M_?.air ? 0 : k_) + (1 - k_) * (p.plant ?? 1); if (this.legs && pl > .01) this.plant(p, dt, pl); this.hold(p, dt);
     this.settle.lead(p.fit, dt); this.again = () => this.settle.tick(T, (p.up ?? 0) < -.02 || p.pitch ? null : this.root.position.y, this.root.quaternion, (i, back) => this.seat(i, back), () => this.second()); if (!this.raw) this.again(); else for (const i of this.settle.items) if (i.shield) { this.seat(i, false); this.put(i); }
-    if (!this.pure) this.carry(dt, fresh); const high = p.up ?? 0; if (Math.abs(high - this.high) > .7) for (const d of this.drags) d.reset(); this.high = high; /* put somewhere else, not moved there: cloth must not stretch across the gap */ for (const d of this.drags) d.tick(dt, 21, .34);
+    if (!this.pure) this.carry(real, fresh);
+    // a blow is drawn on every second frame only, but moves on every one: stepping two at once would swing a weapon somewhere it was never tried
+    this.owed += real; if (stiff && this.still && this.owed < 1 / 30 - .002) { const s = this.still; this.parts.forEach(({ o, p }, i) => { o.quaternion.fromArray(s, i * 7); if (p) o.position.fromArray(s, i * 7 + 4); }); this.root.updateMatrixWorld(true); } else { this.owed = 0; this.still = stiff ? this.snap() : null; }
+    const high = p.up ?? 0; if (Math.abs(high - this.high) > .7) for (const d of this.drags) d.reset(); this.high = high; /* put somewhere else, not moved there: cloth must not stretch across the gap */ for (const d of this.drags) d.tick(real, 21, .34);
   }
   /** Feet stay where they were put while the hips move: two bones bent to reach a spot on the ground. */
   private plant(p: P, dt: number, k: number) {
