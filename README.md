@@ -1,0 +1,14 @@
+# The Battle of the Gods
+
+Arena fighter for 1 to 4 players in the browser. First trial: the Great Old Ones.
+
+```bash
+npm install
+npm run dev
+```
+
+Then open http://localhost:5173. The controls are on the first screen.
+
+- [Game design](docs/GAME_DESIGN.md)
+- [Art assets](docs/ART_ASSETS.md)
+- [Credits](docs/CREDITS.md)

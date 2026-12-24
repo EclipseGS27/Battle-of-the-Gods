@@ -4,7 +4,7 @@ Arena fighter for 2 to 4 friends. Greek, Roman and Egyptian gods. Runs in the br
 
 Art direction, asset list and ChatGPT prompts are in [ART_ASSETS.md](ART_ASSETS.md).
 
-All numbers in this document are starting values to tune by playing. Nothing has been built or playtested yet.
+**Where it stands:** the first playable fight exists, with four Great Old Ones from Elder Front as test fighters. See [section 11](#11-build-order) for what is in and what is not. Numbers marked *built* are the ones in `src/sim/data.ts`; the rest are starting values. No human playtest yet, only computers fighting each other.
 
 ## 1. The game in one page
 
@@ -72,93 +72,111 @@ My conclusions from the above:
 
 ## 3. Controls
 
-The same for every god.
+The same for every god. *(Built)*
 
-| Action | Gamepad (Xbox) | Keyboard + mouse |
-|---|---|---|
-| Move | Left stick | WASD |
-| Camera, flick to change target | Right stick | Mouse |
-| Light attack | X | Left click |
-| Heavy (hold to charge a **Smite**) | Y | Right click |
-| Jump, double jump | A | Space |
-| Dash. **While being hit: Blink** | B | Shift |
-| Aegis (parry) | LB | F |
-| Miracle 1, 2, 3 | RB + X, Y, B | Q, E, R |
-| Wrath (ultimate) | RT | V |
-| Lock on / off | LT | Tab |
+| Action | Gamepad (Xbox) | Keyboard + mouse | Second player on the same keyboard |
+|---|---|---|---|
+| Move | Left stick | WASD | Arrows |
+| Light | X | Left click or J | Num 1 |
+| Heavy (hold for a **Smite**) | Y | Right click or K | Num 2 |
+| Jump, double jump | A | Space | Num 0 |
+| Dash. **While being hit: Blink** | B | Shift or L | Num 3 |
+| Aegis (parry) | LB | F | Num Enter |
+| Miracle 1, 2, 3 | RB + X, Y, B | Q, E, R | Num 4, 5, 6 |
+| Wrath (ultimate) | RT | V | Num 8 |
+| Change target | LT | Tab | Num 7 |
 
-No motion inputs and no command lists. Ascension happens by itself when you hold three Sparks. Power Stone tried several versions of this and settled on the easiest one to understand.
+No motion inputs, no command lists and **no camera to steer**: it frames the fight by itself. A button pressed up to 10 frames early still counts.
 
 ## 4. Combat
+
+**Easy to learn, hard to master.** The rule for every choice below: one button does the obvious thing, and the skill is in *when*.
+
+### Learn it in a minute
+
+1. Press Light four times. The last blow sends them flying.
+2. Press Heavy after any blow that lands. It launches them. Press Jump to follow, and Light three times to slam them down.
+3. Hold Heavy to break someone who keeps parrying.
+4. Dash through attacks. If you are already being hit, the same button gets you out.
+5. When the white bar is full, press Wrath.
+
+### What there is to master
+
+| Skill | What a good player gets |
+|---|---|
+| **Perfect dash** (in the first 7 frames) | The dash is free and earns Worship |
+| **Aegis on time** (10 frames) | Attacker staggered, 25 Divinity back |
+| **Reading a Blink** | The gold flicker shows where they will appear. Be ready and it costs them half their bar for nothing |
+| **Smite as a read** | Beats Aegis, loses to a quick Light |
+| **Walls** | A flying god who hits the edge bounces back for 30 more damage and another follow-up |
+| **Variety** | A move that is not among your last three earns double Worship |
+| **Spending** | Dash, Blink and Miracles share one bar. Every Miracle is an escape you no longer have |
 
 ### The triangle
 
 | This | beats | because |
 |---|---|---|
-| **Light attacks** | Smite | they are faster and interrupt the charge |
-| **Smite** (charged heavy) | Aegis | it breaks the parry and staggers |
-| **Aegis** (timed parry) | Light attacks | the attacker is staggered and wide open |
+| **Light** | Smite | it is faster and interrupts the charge |
+| **Smite** | Aegis | it breaks the parry and staggers |
+| **Aegis** | Light, Heavy, Miracles | the attacker is staggered and wide open |
 
-Aegis also stops projectiles. There is no held block. Dashing avoids any of the three but costs Divinity, so you cannot do it forever.
+Nothing stops a Wrath except not being there. There is no held block.
 
-### Moves
+### Moves *(built; damage before each god's own force)*
 
 | Move | Startup | Damage | Notes |
 |---|---|---|---|
-| Light string (4 hits) | 6 to 8 frames | 25, 25, 30, 40 | Stick direction on hit 4: **forward** sends away, **back** launches up, **neutral** sweeps around you |
-| Heavy tap | 14 | 60 | Cancels a light string early |
-| Smite | 30+ | 110 | Can be held and moved while held. Glows brighter as it charges |
-| Air light string (3 hits) | 6 | 20, 20, 35 | Last hit spikes down |
-| Dash | 4 | none | 12 frames invulnerable. 25 Divinity |
-| Aegis | 3 | none | 10 active frames, 24 recovery if it misses |
-| Miracles | 12 to 25 | 70 to 120 | 30 to 50 Divinity. Each god has three |
-| Wrath | see below | 300 | Full Worship |
+| Light x4 | 7, 7, 8, 13 | 30, 30, 36, 52 | The fourth knocks away |
+| Heavy | 14 | 60 | |
+| Launcher (Heavy after a hit) | 9 | 45 | Jump follows it up |
+| Air Light x3 | 6, 6, 9 | 28, 28, 55 | The third spikes down |
+| Smite (Heavy held 30 frames) | 6 after release | 110 | Breaks Aegis |
+| Dive (Heavy in the air) | 8 | 60 | |
+| Dash | | | 12 frames untouchable, 25 Divinity |
+| Aegis | 3 | | 10 frames active, 34 in all |
+| Miracles | 10 to 40 | 40 to 110 | 30 to 50 Divinity. Three each |
+| Wrath | 48 frames of Omen | about 300 | A full Worship bar |
 
-Frames are at 60 per second. Health is 1000. A normal combo does 170 to 230, so a life lasts about five good openings.
+Health is 1000. Each further blow in a combo loses 5% (never below 35%), so a full combo does 170 to 230. After 2.5 seconds in one combo you burst free, with a second of safety.
 
-### Resources
+### Two bars
 
-Only three, and each has one job.
-
-| Resource | Used for | Comes back by |
+| Bar | Used for | Comes back by |
 |---|---|---|
-| **Divinity** (0 to 100) | Dash and Miracles | Refills on its own, about 5 s from empty |
-| **Blink charges** (2) | Vanishing out of a combo to behind your attacker | One every 12 s |
-| **Worship** (0 to 100%) | Wrath | Hits, parries, Spark steals, smashing landmarks. **Never on its own** |
+| **Divinity** (0 to 100) | Dash 25, Blink 50, Miracles 30 to 50 | By itself, 5 s from empty |
+| **Worship** (0 to 100) | Wrath | Hits, parries, perfect dashes. **Never by itself** |
 
-**Blink** has a counter, or it would be free. The attacker sees a gold flicker 8 frames before you reappear, always behind them. If they expected it, they can Aegis or sweep and catch you.
+**What was simplified from the first draft:** Blink no longer has its own charges. The fourth Light no longer changes with the stick. Heavy after a hit is always the launcher. Worship looks at your last three moves instead of six. The camera stick is gone. You hit who you point at.
 
 ### Worship
 
-- Every hit earns Worship. The game remembers your last six moves, and a repeated move earns 25% less for each time it is in that list.
-- Style pays extra: parry, catching a Blink, a kill in the air, hitting two gods at once, throwing someone through a monument.
-- The crowd ringing the arena carries torches in the colours of the gods they follow. If Zeus is putting on a show, the horizon turns blue. You can read the match by looking at the horizon.
+- Every hit earns it, and one of your last three moves earns half.
+- The lanterns on the horizon take the colours of the gods in proportion to the Worship they hold. *(Built)*
+- Later: extra for a kill in the air, for two gods at once, for throwing someone through a monument.
 
 ### Wrath, the ultimate
 
 A long cutscene stops the game for the two people who are not in it, and gets old. So:
 
-1. **Omen (0.7 s).** Time freezes for everybody. The sky changes, the camera cuts to the god. Everyone gets the shiver, and everyone knows to run.
-2. **Wrath (2 to 4 s).** It happens live in the arena. It can be dodged, blinked and outplayed, and it can hit more than one enemy.
-3. **Final Judgement (about 5 s).** The full cinematic plays only when a Wrath lands the blow that **ends the match**.
+1. **Omen (0.8 s).** Time stops for everybody, the sky takes the god's colour and the camera cuts to them. *(Built)*
+2. **Wrath (3 to 4 s).** It happens live in the arena. It can be dodged and it can hit more than one enemy. *(Built)*
+3. **Final Judgement (about 5 s).** The full cinematic, only when a Wrath lands the blow that **ends the match**. *(Later)*
 
-To stay fresh, each Omen has three camera angles and the effect reacts to the arena. Poseidon's flood looks different over Rome than over desert.
+**Clash** *(later)*. Two Wraths within a second of each other lock together: three timed presses, and the better timing pushes through.
 
-**Clash.** Two Wraths within one second of each other lock together. Both players get three timed presses, and the better timing pushes through. The bystanders get knocked back by the shockwave.
+### Ascension *(later)*
 
-### Ascension
-
-- After 45 s, and about every 40 s after that, three **Sparks of Creation** fall in different places. A beam of light marks each one.
-- Three Sparks turn you into your **True Form** for 12 s: half again as tall, +40% damage, light hits no longer interrupt you, new versions of your Miracles.
+- After 45 s, and about every 40 s after that, three **Sparks of Creation** fall in different places.
+- Three Sparks turn you into your **True Form** for 12 s: half again as tall, +40% damage, light hits no longer interrupt you.
 - A Smite, launcher or Miracle that hits a carrier knocks one Spark loose.
-- True Form is meant to be scary and beatable. Smites and Miracles still stagger it, and killing an Ascended god earns a full Worship bar.
+- Killing an Ascended god earns a full Worship bar.
 
 ## 5. Making four players work
 
 | Problem | Our answer |
 |---|---|
-| Stuck in a combo forever because two people take turns | **Hitstun budget.** After 2 s of being hit without a break, from any number of attackers, you burst free with a shockwave and 1 s of protection |
-| Three against one | Being hit by two different gods within 3 s refills your Blink twice as fast and doubles your Worship gain |
+| Stuck in a combo forever because two people take turns | **Hitstun budget.** After 2.5 s of being hit without a break, from any number of attackers, you burst free with a shockwave and 1 s of protection *(built)* |
+| Three against one | Being hit by two different gods within 3 s refills your Divinity twice as fast *(later)* |
 | The best player always wins | **Hubris.** The leader wears a crown everyone can see and is worth 2 Souls instead of 1 |
 | Hiding while others fight | Nothing fills up passively. Sparks fall in the open, and the arena shrinks near the end |
 | Knocked out early and bored | In the default mode you are reborn after 3 s, dropping from the sky with a landing attack |
@@ -171,8 +189,7 @@ To stay fresh, each Omen has three camera angles and the effect reacts to the ar
 This is the most common complaint about the genre, so it gets its own rules.
 
 - **Online:** your own camera behind your god, pulling back to keep your target and any god about to hit you in frame. Attacks from off screen show as an arrow at the screen edge in that god's colour.
-- **Same screen, 2 players:** split screen.
-- **Same screen, 3 or 4 players:** one shared camera, high and angled, that zooms to fit everyone. The arena edge holds the zoom inside a readable range.
+- **Same screen, 2 to 4 players:** one shared camera, high and angled, that zooms to fit everyone *(built)*. Split screen for two if the shared one gets in the way. The arena edge holds the zoom inside a readable range.
 - Big buildings between you and the camera fade out.
 
 ## 6. Modes
@@ -189,6 +206,21 @@ Bots can also fill empty places in any mode.
 ## 7. The gods
 
 Roman gods are easy to turn into copies of Greek ones, so the Roman side leads with what was particularly Roman: **Janus**, who has no Greek counterpart, and **Mars**, who for Romans was a protector of the state and father of Romulus, more than the bloodthirsty Greek Ares.
+
+### Test roster: the Great Old Ones *(built)*
+
+Models from Elder Front, already rigged. They let us test the fight before any new art exists, and can stay as guest fighters.
+
+| God | Plays like | Miracles | Wrath | Wins against the others* |
+|---|---|---|---|---|
+| **Cthulhu**, green | Slow, huge, long reach. The easy one | The Deep Rises (a wave), Grasp of R'lyeh (holds you), Bad Dreams (a blast all round) | R'lyeh Rises: stones, then the sea | 51% |
+| **Nyarlathotep**, indigo and red | Quick trickster. The hard one | The Red Tongue (drags you in), A Thousand Masks (appears behind you), Hole in the World | The Court of Azathoth: everything is pulled in | 52% |
+| **Hastur**, yellow | Fights from afar, owns the ground | Tatters of the King (a fan of rags), The Yellow Sign (a trap), Mists of Hali | Carcosa Comes: nine falling stars | 47% |
+| **Ithaqua**, ice blue | Fast, at home in the air | White Silence (a gale), Taken Up (carries you off), Footfall | The Long Cold: three storms that hunt | 51% |
+
+*Computer against computer, all pairings, `npm run balance`. It shows nobody is broken, not who is best in human hands.
+
+Not ready yet: **Shub-Niggurath** (her model has no arms to fight with, so she needs her own way of moving). **Tsathoggua, Rhan-Tegoth and Yog-Sothoth** are in the Cthulhu Wars project and could follow.
 
 ### Launch roster: six
 
@@ -366,18 +398,18 @@ Hand-made in code and Blender, no motion presets. Two things meet here.
 
 ## 11. Build order
 
-Each step ends with something you can play, and a question to answer before going on. **If the fight is not fun with grey capsules, effects will not save it.**
+Each step ends with something you can play, and a question to answer before going on. **If the fight is not fun, effects will not save it.**
 
 | Step | What gets built | Move on when |
 |---|---|---|
-| **1. Grey box** | Two capsule gods, movement, light, Smite, Aegis, dash, Blink, hit stop, camera. Same computer, gamepads | You keep saying "one more" with no art at all |
-| **2. Four grey boxes** | Four players, hitstun budget, Souls, Hubris, Sparks, simple bots | Being ganged up on feels exciting instead of unfair |
-| **3. Online** | Rollback, room links | A match with a friend in another house feels like the same room |
+| **1. First fight** *(built, needs people)* | Four Great Old Ones instead of grey capsules. Movement, Light, Heavy, Smite, launcher, air string, dash, Blink, Aegis, Miracles, Wraths, computer opponents at three levels, Duel, War and Practice. Up to four on one machine with gamepads | You keep saying "one more" |
+| **2. Four players properly** *(War mode works; the rest is to do)* | Hubris, Sparks and Ascension, Twilight, Alliance | Being ganged up on feels exciting instead of unfair |
+| **3. Online** | Rollback, room links. The simulation already repeats exactly, which this needs | A match with a friend in another house feels like the same room |
 | **4. The slice** | **Zeus and Anubis** and the **Giza** arena, finished: models, animation, effects, Wraths, sound | Someone who has never seen it says "what the hell" |
 | **5. Launch roster** | Poseidon, Mars, Janus, Sekhmet, then Rome and Olympus | Nobody agrees on who the best god is |
 | **6. Second wave** | Six more gods, joint Wraths | |
 
-Your art work for step 4 can start now, alongside steps 1 to 3. Zeus and Anubis go first because they are opposites: bright and dark, ranged and close, human and animal head. If the art pipeline handles those two, it handles the rest.
+Your art work for step 4 can start now, alongside steps 2 and 3. Zeus and Anubis go first because they are opposites: bright and dark, ranged and close, human and animal head. If the art pipeline handles those two, it handles the rest.
 
 ## 12. Left out on purpose
 

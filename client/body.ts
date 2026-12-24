@@ -1,0 +1,128 @@
+// A god on screen: the model from Elder Front, drawn like a comic (hard light and dark, inked edge), and posed by hand from poses.ts.
+// Every joint chases its pose on its own spring, hips first and hands last. During a move the body is redrawn thirty times a second
+// while the world runs at sixty: held poses read stronger than smooth ones.
+import * as THREE from 'three';
+import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { blobs, loader } from './gltf';
+import { noise } from './vfx';
+import type { P } from './poses';
+
+export interface Asset { name: string; scene: THREE.Group; clips: THREE.AnimationClip[]; rest: Map<string, THREE.Quaternion>; at: Map<string, THREE.Vector3> }
+const ready = new Map<string, Promise<Asset>>();
+/** Loads a god once. */
+export function load(name: string, idleSpeed = 4): Promise<Asset> {
+  let p = ready.get(name); if (p) return p;
+  p = blobs.then(() => loader.loadAsync(`./models/${name}.glb`)).then((g) => {
+    const r = clone(g.scene), idle = g.animations.find((c) => c.name === 'Idle'), rest = new Map<string, THREE.Quaternion>(), at = new Map<string, THREE.Vector3>(); if (idle) { const m = new THREE.AnimationMixer(r); m.clipAction(idle).play(); m.setTime(0); }
+    r.updateMatrixWorld(true); r.traverse((o) => { if ((o as THREE.Bone).isBone && o.parent) { rest.set(o.name, o.parent.getWorldQuaternion(new THREE.Quaternion())); at.set(o.name, o.getWorldPosition(new THREE.Vector3())); } });
+    void idleSpeed; return { name, scene: g.scene, clips: g.animations, rest, at };
+  }); ready.set(name, p); return p;
+}
+
+interface Skin { flash: { value: number }; gone: { value: number }; ember: { value: THREE.Color }; tint: { value: THREE.Color }; glow: { value: number }; grade: { value: THREE.Color }; pure: { value: number }; veil: { value: number }; fury: { value: number }; time: { value: number }; sun: { value: THREE.Vector3 }; lagTexture?: { value: THREE.DataTexture }; lagOn: { value: number }; line: { value: number } }
+/** What moves the skin: writhing tentacles, and cloth and fat that trail a moment behind the bones. */
+function move(s: THREE.WebGLProgramParametersWithUniforms, sway: boolean, lag: boolean, ink: boolean) {
+  let v = s.vertexShader.replace('#include <common>', `#include <common>
+    varying vec3 vSpot; uniform highp float time; uniform float fury, line; ${sway ? 'attribute float _sway;' : ''} ${lag ? `attribute float _soft; uniform highp sampler2D lagTexture; uniform float lagOn;
+    mat4 lagBone(float i){ int n = textureSize(lagTexture, 0).x, j = int(i)*4, x = j % n, y = j/n; return mat4(texelFetch(lagTexture, ivec2(x, y), 0), texelFetch(lagTexture, ivec2(x + 1, y), 0), texelFetch(lagTexture, ivec2(x + 2, y), 0), texelFetch(lagTexture, ivec2(x + 3, y), 0)); }` : ''}`)
+    .replace('#include <project_vertex>', `${ink ? 'transformed += normalize(objectNormal)*line;' : ''}\n#include <project_vertex>\n vSpot = (modelMatrix*vec4(transformed, 1.)).xyz;`);
+  if (sway) v = v.replace('#include <begin_vertex>', `#include <begin_vertex>
+    { vec3 q = position*11.; float w = _sway*(.013 + .03*fury), tt = time*(1.5 + 2.5*fury); transformed += w*vec3(sin(tt + q.y*1.3 + q.x*.7) + .5*sin(tt*1.7 + q.z*1.9), .6*sin(tt*.8 + q.x*1.1 + q.z), cos(tt*.9 + q.y*1.5 + q.x) + .5*cos(tt*1.6 + q.x*1.7)); }`);
+  if (lag) v = v.replace('#include <skinning_vertex>', `vec4 loose = bindMatrix*vec4(transformed, 1.);
+    #include <skinning_vertex>
+    if (_soft*lagOn > .01) { vec4 l = lagBone(skinIndex.x)*loose*skinWeight.x + lagBone(skinIndex.y)*loose*skinWeight.y + lagBone(skinIndex.z)*loose*skinWeight.z + lagBone(skinIndex.w)*loose*skinWeight.w; vec3 pull = ((bindMatrixInverse*l).xyz - transformed)*_soft*lagOn; transformed += pull*min(1., .16/max(length(pull), 1e-5)); }`);
+  s.vertexShader = v;
+}
+/** Pushes a painted skin towards its god's place in the cast: Cthulhu dark and cold, not a green toy. */
+const GRADE: Record<string, [number, number, number, number]> = { Cthulhu: [.4, .62, .58, .3], Hastur: [.95, .84, .7, .95], Nyarlathotep: [.95, .85, 1.05, 1.15] };
+/** veil: seen through, when a body stands between the camera and the one you play. */
+const GONE = `if (veil > .5 && mod(floor(gl_FragCoord.x) + 2.*floor(gl_FragCoord.y), 4.) > .5) discard; if (gone > 0.) { float n = .62*texture2D(grain, vSpot.xy*.42 + vSpot.zz*.21).r + .38*texture2D(grain, vSpot.zy*1.3 + vSpot.xx*.5).b; burn = n - gone*1.05; if (burn < 0.) discard; }`;
+function skinMaterial(src: THREE.MeshStandardMaterial, sway: boolean, skin: Skin) {
+  const m = src.clone(), lag = !!skin.lagTexture; m.metalness = 0; m.metalnessMap = null; m.side = THREE.DoubleSide;
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { grain: { value: noise() } }, skin); move(s, sway, lag, false);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 tint, ember, sun, grade; uniform float pure; uniform float flash, gone, glow, veil; uniform sampler2D grain; varying vec3 vSpot;')
+      .replace('#include <opaque_fragment>', `float burn = 1.; ${GONE}
+        vec3 V = normalize(vViewPosition), N = normalize(normal), L = normalize((viewMatrix*vec4(sun, 0.)).xyz), base = diffuseColor.rgb; float keep = dot(base, vec3(.3, .59, .11)); base = mix(vec3(keep), base, pure)*grade*1.9 + .014;
+        // light and dark with one hard edge between them, as if inked
+        float day = smoothstep(.0, .035, dot(N, L) - .1), high = smoothstep(.0, .03, dot(N, normalize(L + V)) - .9)*day; vec3 shade = base*mix(vec3(.34, .36, .52), tint, .22); vec3 c = mix(shade*.95, base*1.25, day) + base*high*.35;
+        c += base*max(vec3(0.), reflectedLight.directDiffuse - 1.1)*.35; // blasts light the body
+        float rim = 1. - clamp(dot(N, V), 0., 1.); c += tint*smoothstep(.62, .68, rim)*(.32 + .9*glow)*(.35 + .65*step(0., N.y)); c += tint*glow*.12;
+        if (gone > 0.) c = c*smoothstep(0., .2, burn) + ember*(3.*smoothstep(.06, 0., burn) + .4*smoothstep(.2, 0., burn));
+        outgoingLight = mix(c, vec3(1.) + ember*.6, flash*(.55 + .45*rim));
+        #include <opaque_fragment>`);
+  }; m.customProgramCacheKey = () => `god${sway ? 's' : ''}${lag ? 'l' : ''}`; return m;
+}
+function inkMaterial(sway: boolean, skin: Skin) {
+  const m = new THREE.MeshBasicMaterial({ color: '#050409', side: THREE.BackSide }), lag = !!skin.lagTexture;
+  m.onBeforeCompile = (s) => { Object.assign(s.uniforms, { grain: { value: noise() } }, skin); move(s, sway, lag, true); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 tint; uniform float gone, glow, veil; uniform sampler2D grain; varying vec3 vSpot;').replace('#include <opaque_fragment>', `float burn = 1.; ${GONE}\n outgoingLight += tint*glow*.8;\n#include <opaque_fragment>`); };
+  m.customProgramCacheKey = () => `ink${sway ? 's' : ''}${lag ? 'l' : ''}`; return m;
+}
+/** A sprung copy of a skeleton's matrices. */
+class Drag {
+  texture: THREE.DataTexture; private x: Float32Array; private v: Float32Array; private fresh = true;
+  constructor(private bones: THREE.Skeleton) { if (!bones.boneTexture) bones.computeBoneTexture(); const n = bones.boneTexture!.image.width as number; this.x = new Float32Array(n * n * 4); this.v = new Float32Array(n * n * 4); this.texture = new THREE.DataTexture(this.x as Float32Array<ArrayBuffer>, n, n, THREE.RGBAFormat, THREE.FloatType); this.texture.needsUpdate = true; }
+  reset() { this.fresh = true; }
+  tick(dt: number, w: number, z: number) {
+    const goal = this.bones.boneMatrices as Float32Array, x = this.x, v = this.v, n = this.bones.bones.length * 16; if (this.fresh) { x.set(goal); v.fill(0); this.fresh = goal[15] === 0; this.texture.needsUpdate = true; return; }
+    for (let left = Math.min(dt, .05); left > 0; left -= .009) { const h = Math.min(.009, left); for (let i = 0; i < n; i++) { v[i] += h * (w * w * (goal[i] - x[i]) - 2 * z * w * v[i]); x[i] += h * v[i]; } } this.texture.needsUpdate = true;
+  }
+}
+
+const D = Math.PI / 180, q = new THREE.Quaternion(), e = new THREE.Euler(), down = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1);
+/** How fast each part answers and how much it rings. */
+const SPRING: Record<string, [number, number]> = { move: [48, .85], feet: [70, 1], big: [60, .6], spin: [60, .9], Hip: [52, .75], Waist: [50, .7], Spine01: [47, .64], Spine02: [44, .6], NeckTwist01: [34, .5], Head: [30, .45], Upperarm: [46, .6], Forearm: [38, .5], Hand: [28, .42], Wing1: [21, .42], Wing2: [15, .36], Thigh: [48, .8], Calf: [44, .75], Foot: [36, .7], finger: [30, .5] };
+const LEGS = ['L', 'R'] as const;
+export class Body {
+  root = new THREE.Group(); private model: THREE.Object3D; private mixer: THREE.AnimationMixer; private idle?: THREE.AnimationAction; private bones = new Map<string, THREE.Object3D>(); private drags: Drag[] = [];
+  private base = new Map<THREE.Object3D, THREE.Quaternion>(); private hip?: THREE.Object3D; private hipAt = new THREE.Vector3(); private state = new Map<string, { x: number[]; v: number[] }>(); private owed = 0; readonly legs: boolean;
+  skin: Skin;
+  constructor(private a: Asset, readonly tall: number, color: string) {
+    this.model = clone(a.scene); this.model.scale.setScalar(tall); this.root.add(this.model); const c = new THREE.Color(color);
+    this.skin = { flash: { value: 0 }, gone: { value: 0 }, ember: { value: c.clone() }, tint: { value: c.clone() }, glow: { value: 0 }, grade: { value: new THREE.Color(...((GRADE[a.name] ?? [1, 1, 1]).slice(0, 3) as [number, number, number])) }, veil: { value: 0 }, pure: { value: GRADE[a.name]?.[3] ?? 1.1 }, fury: { value: 0 }, time: { value: Math.random() * 9 }, sun: { value: new THREE.Vector3(.5, .8, .35).normalize() }, lagOn: { value: 1 }, line: { value: .0052 } };
+    const meshes: THREE.SkinnedMesh[] = []; this.model.traverse((o) => { if ((o as THREE.Bone).isBone) this.bones.set(o.name, o); if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh); });
+    for (const m of meshes) { const sway = !!m.geometry.attributes._sway, skin = { ...this.skin }; if (m.geometry.attributes._soft) { const d = new Drag(m.skeleton); this.drags.push(d); skin.lagTexture = { value: d.texture }; }
+      m.material = skinMaterial(m.material as THREE.MeshStandardMaterial, sway, skin); m.castShadow = true; m.frustumCulled = false; const ink = new THREE.SkinnedMesh(m.geometry, inkMaterial(sway, skin)); ink.bind(m.skeleton, m.bindMatrix); ink.frustumCulled = false; ink.position.copy(m.position); ink.quaternion.copy(m.quaternion); ink.scale.copy(m.scale); m.parent!.add(ink); }
+    this.mixer = new THREE.AnimationMixer(this.model); const idle = a.clips.find((x) => x.name === 'Idle'); if (idle) { this.idle = this.mixer.clipAction(idle); this.idle.play(); this.idle.timeScale = .25; this.idle.time = Math.random() * idle.duration; } this.hip = this.bones.get('Hip'); this.legs = this.bones.has('L_Thigh');
+  }
+  /** Stand still at once, without the springs swinging there. */
+  reset() { this.state.clear(); for (const d of this.drags) d.reset(); }
+  private spring(key: string, kind: string, goal: number[], dt: number) {
+    let s = this.state.get(key); if (!s) { s = { x: [...goal], v: goal.map(() => 0) }; this.state.set(key, s); return s.x; } const [w, z] = SPRING[kind] ?? [40, .7];
+    for (let left = dt; left > 1e-6; left -= 1 / 240) { const h = Math.min(1 / 240, left); for (let i = 0; i < goal.length; i++) { s.v[i] += h * (w * w * (goal[i] - s.x[i]) - 2 * z * w * s.v[i]); s.x[i] += h * s.v[i]; } } return s.x;
+  }
+  /** Turn a joint about the model's own axes, in degrees: x tips it forward, y turns it to its left, z rolls it to its right. */
+  private turn(name: string, kind: string, x: number, y: number, z: number, dt: number) { const b = this.bones.get(name), up = this.a.rest.get(name); if (!b || !up) return; const g = this.spring(name, kind, [x, y, z], dt); q.setFromEuler(e.set(g[0] * D, g[1] * D, g[2] * D, 'YXZ')); b.quaternion.premultiply(q.premultiply(down.copy(up).invert()).multiply(up)); }
+  /** stiff: redraw on every second frame only. */
+  tick(dt: number, p: P, stiff: boolean) {
+    const k = this.skin; k.time.value += dt; k.flash.value = Math.max(0, k.flash.value - dt * 7); this.owed += dt; if (stiff && this.owed < 1 / 30 - .002) return; dt = Math.min(.1, this.owed); this.owed = 0; if (!dt) return;
+    for (const [b, r] of this.base) b.quaternion.copy(r); if (this.hip) this.hip.position.copy(this.base.size ? this.hipAt : this.hip.position);
+    this.mixer.update(dt); if (!this.base.size) for (const b of this.bones.values()) this.base.set(b, b.quaternion); for (const b of this.bones.values()) this.base.set(b, b.quaternion.clone()); if (this.hip) this.hipAt.copy(this.hip.position);
+    k.fury.value += ((p.fury ?? 0) - k.fury.value) * Math.min(1, dt * 9); const v0 = [0, 0, 0], lean = p.lean ?? 0, tw = p.twist ?? 0, sd = p.side ?? 0, hd = p.head ?? v0, w = p.waist ?? v0;
+    this.turn('Hip', 'Hip', w[0], w[1], w[2], dt); for (const [b, s] of [['Waist', .3], ['Spine01', .35], ['Spine02', .35]] as const) this.turn(b, b, lean * s, tw * s, sd * s, dt); this.turn('NeckTwist01', 'NeckTwist01', hd[0] * .4, hd[1] * .4, hd[2] * .4, dt); this.turn('Head', 'Head', hd[0] * .6, hd[1] * .6, hd[2] * .6, dt);
+    for (const s of LEGS) { const m = s === 'L' ? 1 : -1, a = (s === 'L' ? p.la : p.ra) ?? v0, f = (s === 'L' ? p.lf : p.rf) ?? 0, h = (s === 'L' ? p.lh : p.rh) ?? 0;
+      this.turn(`${s}_Upperarm`, 'Upperarm', -a[0], -m * a[2], m * a[1], dt); this.turn(`${s}_Forearm`, 'Forearm', -f, 0, 0, dt); this.turn(`${s}_Hand`, 'Hand', -h, 0, 0, dt); if (p.claw !== undefined) for (const n of ['Index1', 'Mid1', 'Ring1', 'Pinky1', 'Index2', 'Mid2', 'Ring2', 'Pinky2']) this.turn(`${s}_${n}`, 'finger', -p.claw, 0, 0, dt);
+      const g = p.w ?? [0, 0]; this.turn(`${s}_Wing1`, 'Wing1', g[1] * .4, -m * g[1], m * g[0], dt); this.turn(`${s}_Wing2`, 'Wing2', 0, -m * g[1] * .6, m * g[0] * .6, dt);
+      const L = (s === 'L' ? p.ll : p.rl) ?? v0; this.turn(`${s}_Thigh`, 'Thigh', -L[0], 0, m * (L[2] ?? 0), dt); this.turn(`${s}_Calf`, 'Calf', L[1], 0, 0, dt); this.turn(`${s}_Foot`, 'Foot', (L[0] - L[1]) * .35, 0, 0, dt);
+      const big = this.spring(`big${s}`, 'big', [(s === 'L' ? p.big?.[0] : p.big?.[1]) ?? 1], dt)[0], fore = this.bones.get(`${s}_Forearm`); if (fore) fore.scale.copy(ONE).multiplyScalar(Math.max(.5, big)); }
+    const mv = this.spring('move', 'move', p.mv ?? v0, dt), r = this.spring('roll', 'spin', [p.pitch ?? 0, p.spin ?? 0, p.roll ?? 0], dt), sq = this.spring('sq', 'big', [p.sq ?? 1], dt)[0], M = this.model, T = this.tall;
+    // tipping turns the body about its middle, so a somersault stays in place
+    M.quaternion.setFromEuler(e.set(r[0] * D, r[1] * D, r[2] * D, 'YXZ')); const c = new THREE.Vector3(0, .5 * T, 0), c2 = c.clone().applyQuaternion(M.quaternion); M.position.set(mv[1] * T, 0, mv[0] * T).add(c).sub(c2); M.position.y += (p.up ?? 0) * T; M.scale.set(T / Math.sqrt(sq), T * sq, T / Math.sqrt(sq));
+    const drop = mv[2]; if (this.hip?.parent) { const up = this.a.rest.get('Hip'); if (up) this.hip.position.add(c.set(0, drop, 0).applyQuaternion(down.copy(up).invert())); }
+    this.root.updateMatrixWorld(true); if (this.legs && (p.plant ?? 1) > .01) this.plant(p, dt, p.plant ?? 1);
+    for (const d of this.drags) d.tick(dt, 21, .34);
+  }
+  /** Feet stay where they were put while the hips move: two bones bent to reach a spot on the ground. */
+  private plant(p: P, dt: number, k: number) {
+    const M = this.model, T = M.scale.y; for (const s of LEGS) {
+      const th = this.bones.get(`${s}_Thigh`)!, ca = this.bones.get(`${s}_Calf`)!, ft = this.bones.get(`${s}_Foot`)!, home = this.a.at.get(`${s}_Foot`)!, st = this.spring(`foot${s}`, 'feet', (s === 'L' ? p.lft : p.rft) ?? [0, 0, 0], dt); if (!th || !ca || !ft) continue;
+      const goal = new THREE.Vector3(home.x + (s === 'L' ? 1 : -1) * (st[2] ?? 0), home.y + st[1], home.z + st[0]).multiplyScalar(T).applyQuaternion(this.root.getWorldQuaternion(new THREE.Quaternion())).add(this.root.position), foot = ft.getWorldQuaternion(new THREE.Quaternion());
+      const A = th.getWorldPosition(new THREE.Vector3()), K = ca.getWorldPosition(new THREE.Vector3()), F = ft.getWorldPosition(new THREE.Vector3()), u = A.clone().sub(K), v = F.clone().sub(K), l1 = u.length(), l2 = v.length(), d = Math.min(l1 + l2 - .002 * T, Math.max(.2 * T, A.distanceTo(goal))), now = u.angleTo(v), want = Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2))));
+      const ax = u.clone().cross(v); if (ax.lengthSq() < 1e-8) ax.set(1, 0, 0).applyQuaternion(this.root.quaternion); ax.normalize(); const pq = new THREE.Quaternion(), wr = new THREE.Quaternion().setFromAxisAngle(ax, (want - now) * k);
+      const by = (b: THREE.Object3D, r: THREE.Quaternion) => { b.parent!.getWorldQuaternion(pq); b.quaternion.premultiply(pq.clone().invert().multiply(r).multiply(pq)); b.updateMatrixWorld(true); }; by(ca, wr); ft.getWorldPosition(F);
+      by(th, new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(F.sub(A).normalize(), goal.sub(A).normalize()), k)); ft.parent!.getWorldQuaternion(pq); ft.quaternion.slerp(pq.invert().multiply(foot), k * .8); ft.updateMatrixWorld(true);
+    }
+  }
+  /** Where a joint is in the world, or beyond it along the limb (reach, in heights). */
+  bone(name: string, reach = 0, out = new THREE.Vector3()) { const b = this.bones.get(name); if (!b) return this.root.localToWorld(out.set(0, .6 * this.tall, .1)); b.getWorldPosition(out); if (reach && b.parent) { const d = out.clone().sub(b.parent.getWorldPosition(new THREE.Vector3())); if (d.lengthSq() > 1e-8) out.addScaledVector(d.normalize(), reach * this.tall); } return out; }
+}

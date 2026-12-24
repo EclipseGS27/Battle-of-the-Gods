@@ -1,0 +1,11 @@
+# Where everything came from
+
+| What | From |
+|---|---|
+| Models of Cthulhu, Nyarlathotep, Hastur and Ithaqua, their portraits, the four monuments | Elder Front |
+| `client/vfx.ts`, `client/post.ts`, `client/gltf.ts`, smoke and splash sheets in `fx/` | Elder Front, changed for this game |
+| `battle.mp3` | Elder Front |
+| Drawn effects in `tn/` | [TsubuNova](https://github.com/HarukiExplorer/tsubunova) by HarukiExplorer, MIT licence (`client/public/tn/LICENSE`) |
+| Stone textures in `env/` | [Poly Haven](https://polyhaven.com), CC0 |
+| Sounds in `sfx/` | Recorded, none generated. Epidemic Sound and Freesound CC0. Each file has the same name as in Elder Front, where `tools/sfx.md` lists every source |
+| Animation | Written by hand in `client/poses.ts` |
