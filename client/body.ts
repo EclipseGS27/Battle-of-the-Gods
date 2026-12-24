@@ -110,8 +110,8 @@ export class Body {
   /** Stand still at once, without the springs swinging there. */
   reset() { this.state.clear(); for (const d of this.drags) d.reset(); }
   private spring(key: string, kind: string, goal: number[], dt: number) {
-    let s = this.state.get(key); if (!s) { s = { x: [...goal], v: goal.map(() => 0) }; this.state.set(key, s); return s.x; } const [w, z] = SPRING[kind] ?? [40, .7];
-    for (let left = dt; left > 1e-6; left -= 1 / 240) { const h = Math.min(1 / 240, left); for (let i = 0; i < goal.length; i++) { s.v[i] += h * (w * w * (goal[i] - s.x[i]) - 2 * z * w * s.v[i]); s.x[i] += h * s.v[i]; } } return s.x;
+    let s = this.state.get(key); if (!s) { s = { x: [...goal], v: goal.map(() => 0) }; this.state.set(key, s); return s.x; } while (s.x.length < goal.length) { s.x.push(0); s.v.push(0); } /* a pose may name more than the one before it */ const [w, z] = SPRING[kind] ?? [40, .7];
+    for (let left = dt; left > 1e-6; left -= 1 / 240) { const h = Math.min(1 / 240, left); for (let i = 0; i < s.x.length; i++) { s.v[i] += h * (w * w * ((goal[i] ?? 0) - s.x[i]) - 2 * z * w * s.v[i]); s.x[i] += h * s.v[i]; } } return s.x;
   }
   /** Turn a joint about the model's own axes, in degrees: x tips it forward, y turns it to its left, z rolls it to its right. */
   private turn(name: string, kind: string, x: number, y: number, z: number, dt: number) { const b = this.bones.get(name), up = this.a.rest.get(name); if (!b || !up) return; const g = this.spring(name, kind, [x, y, z], dt); q.setFromEuler(e.set(g[0] * D, g[1] * D, g[2] * D, 'YXZ')); b.quaternion.premultiply(q.premultiply(down.copy(up).invert()).multiply(up)); }

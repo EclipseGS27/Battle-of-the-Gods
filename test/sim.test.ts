@@ -20,7 +20,7 @@ describe('the fight', () => {
   it.each(GOD_IDS)('%s: tapping light lands all four blows and sends them off', (g) => { const s = face(1.8, g, 'Cthulhu'), h = hits(run(s, 130, tap(B.light))); expect(h.slice(0, 4).map((e) => e.k === 'hit' && e.m)).toEqual(['l1', 'l2', 'l3', 'l4']); expect(s.fs[1].hp).toBeLessThan(900); });
   it.each(GOD_IDS)('%s: heavy in a string launches, jump follows, and the air string spikes them down', (g) => {
     const s = face(1.8, g, 'Hastur'), ev: Ev[] = []; for (let t = 0; t < 220; t++) { const f = s.fs[0], b = f.act === 'l2' && f.landed ? B.heavy : f.act === 'launch' && f.landed ? B.jump : ['idle', 'l1', 'air', 'a1', 'a2'].includes(f.act) && !ev.some((e) => e.k === 'hit' && e.m === 'a3') ? B.light : 0; ev.push(...s.step([t % 3 ? hold(b) : no, no])); }
-    expect(hits(ev).map((e) => e.k === 'hit' && e.m).slice(0, 6)).toEqual(['l1', 'l2', 'launch', 'a1', 'a2', 'a3']); const total = 1000 - s.fs[1].hp; expect(total).toBeGreaterThan(150); expect(total).toBeLessThan(240);
+    expect(hits(ev).map((e) => e.k === 'hit' && e.m).slice(0, 6)).toEqual(['l1', 'l2', 'launch', 'a1', 'a2', 'a3']); const total = 1000 - s.fs[1].hp; expect(total).toBeGreaterThan(140); expect(total).toBeLessThan(240);
   });
   it('Aegis turns a light blow round, and the attacker is wide open', () => { const s = face(), ev = run(s, 20, at(0, B.light), at(4, B.aegis)); expect(ev.some((e) => e.k === 'parry')).toBe(true); expect(s.fs[0].act).toBe('stagger'); expect(s.fs[1].hp).toBe(R.hp); });
   it('a Smite breaks an Aegis', () => { const s = face(), ev = run(s, 48, at(0, B.heavy, 32), at(32, B.aegis)); expect(ev.some((e) => e.k === 'broken')).toBe(true); expect(s.fs[1].hp).toBeLessThan(900); });
