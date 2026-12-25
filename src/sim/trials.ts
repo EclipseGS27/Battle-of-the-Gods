@@ -31,10 +31,10 @@ export class Run {
 }
 /** Plays a trial with nothing but buttons, as a player would. */
 export class Demo {
-  private down = 0; /** late: frames it dawdles before each press, to see how forgiving a trial is. */ constructor(readonly run: Run, readonly late = 0) {}
+  private down = 0; /** late: frames it dawdles before each press, to see how forgiving a trial is. walk: the steps it walks up for, or all of them. */ constructor(readonly run: Run, readonly late = 0, readonly walk?: boolean[]) {}
   think(s: Fight): Input {
     const f = s.fs[this.run.i], g = s.fs[1 - this.run.i], o: Input = { x: 0, z: 0, b: 0 }, want = this.run.steps[this.run.at]; if (!want || this.run.lost) return o;
-    const x = g.x - f.x, z = g.z - f.z, d = Math.max(.01, Math.sqrt(x * x + z * z)), p = press(want), m = s.move(f), free = f.act === 'idle' || f.act === 'air'; if (d > 1.25) { o.x = x / d; o.z = z / d; }
+    const x = g.x - f.x, z = g.z - f.z, d = Math.max(.01, Math.sqrt(x * x + z * z)), p = press(want), m = s.move(f), free = f.act === 'idle' || f.act === 'air'; if (d > 1.25 && (!this.walk || this.walk[this.run.at])) { o.x = x / d; o.z = z / d; }
     if (!p) return o; if (p === 'hold') { if (free && f.y <= 0 || f.act === 'charge') o.b = f.act === 'charge' && f.t >= R.smiteFrom ? 0 : B.heavy; return o; }
     if (!this.ready(f, g, want, d, free, !!m)) { this.down = 0; return o; }
     if (this.down++ >= this.late && (this.down - this.late) % 3) o.b = BIT[p]; return o;
@@ -47,10 +47,14 @@ export class Demo {
   }
 }
 /** Plays the steps against a god who stands still. Damage and Divinity if it works, or how far it got. */
-export function prove(a: GodId, b: GodId, steps: Step[], late = 0) {
-  const s = freshFight(a, b, steps), r = new Run(steps), p = new Demo(r, late); let dmg = 0, last = 0, spent = 0, was = R.divinity; const no: Input = { x: 0, z: 0, b: 0 };
+export function prove(a: GodId, b: GodId, steps: Step[], late = 0, walk?: boolean[]) {
+  const s = freshFight(a, b, steps), r = new Run(steps), p = new Demo(r, late, walk); let dmg = 0, last = 0, spent = 0, was = R.divinity; const no: Input = { x: 0, z: 0, b: 0 };
   for (let t = 0; t < 900; t++) { const ev = s.step([p.think(s), no]); for (const e of ev) if (e.k === 'hit' && e.a === 0) dmg += e.dmg; if (s.fs[0].div < was) spent += was - s.fs[0].div; was = s.fs[0].div; const w = r.step(ev, s); if (w === 'on') last = t; if (w === 'done') return { ok: true, at: r.at, dmg, spent: Math.round(spent), t }; if (w === 'lost' || t - last > 200) break; }
   return { ok: false, at: r.at, dmg, spent: Math.round(spent), t: 0 };
+}
+/** The steps of a trial that need the player to walk up first: every other step still works, even a little late, with nobody touching the stick. */
+export function walks(a: GodId, b: GodId, steps: Step[]): boolean[] {
+  const w = steps.map(() => true); for (let i = 0; i < steps.length; i++) { w[i] = false; if (![0, 5].every((late) => prove(a, b, steps, late, w).ok)) w[i] = true; } return w;
 }
 export const freshFight = (a: GodId, b: GodId, steps: Step[]) => { const s = new Fight('practice', [a, b], 5); s.drill(2.2, steps.includes('wrath') ? 100 : 0); return s; };
 
@@ -59,15 +63,15 @@ const basic = (g: GodId): Trial[] => { const { string: s, air } = GODS[g], up = 
 const t = (name: string, steps: string): Trial => ({ name, steps: steps.split(' ') as Step[] });
 /** The last five are each god's own. Found by trying thousands, then chosen by hand: each adds one idea to the one before. */
 const OWN: Record<GodId, Trial[]> = {
-  Cthulhu: [t('Special 3 in the middle', 'l1 m3 l1 l2 l3 launch'), t('Hold them with Special 2', 'l1 l2 l3 launch m2 heavy'), t('Special 3 starter', 'm3 l1 l2 launch jump a1 a2'), t('Charged start', 'smite dash l1 launch jump a1 a2 m2 l1 launch'), t('Everything into the Super', 'smite dash jump dive l1 l2 l3 launch jump a1 a2 wrath')],
-  Nyarlathotep: [t('Special 3 holds them', 'l1 l2 launch m3 heavy l1'), t('Pull them in with Special 1', 'heavy m1 l1 launch jump a1 a2 a3'), t('Charged start', 'smite dash jump dive jump a1 a2 a3 heavy'), t('Two specials', 'heavy m1 l1 launch jump a1 a2 a3 dash m2'), t('Everything into the Super', 'heavy dash m1 l1 launch jump dive jump a1 a2 a3 wrath')],
-  Hastur: [t('Launch onto a trap', 'l1 launch m2 jump a1 a2'), t('Special 1 finish', 'l1 launch jump a1 a2 m1'), t('Charged start', 'smite m2 jump a1 a2 l1 launch'), t('Trap, then mist', 'smite m2 jump a1 a2 m3 l1 l2'), t('Everything into the Super', 'smite dash m2 jump a1 a2 m3 jump a1 m1 wrath')],
-  Ithaqua: [t('Rise with the third Light', 'l1 l2 l3 a1 a2 a3 a4 l1'), t('Special 2 slam', 'l1 l2 launch heavy m2 dive'), t('Throw, then stay in the air', 'throw m2 dive jump a1 a2 a3 a4'), t('Charged start', 'smite dash m2 dive jump a1 a2 a3 a4'), t('Everything into the Super', 'smite dash m2 jump dive jump a1 a2 a3 a4 m3 wrath')],
-  Zeus: [t('Lightning finish', 'l1 launch l1 l2 l3 m1'), t('Dash through with Special 2', 'l1 launch m2 l1 l2 l3'), t('Charged start', 'smite dash l1 l2 l3 launch jump a1 a2 a3 m1'), t('Two specials', 'smite dash l1 launch m2 jump a1 a2 a3 m1'), t('Everything into the Super', 'smite dash l1 l2 launch m2 jump a1 a2 a3 wrath')],
-  Poseidon: [t('Wave finish', 'l1 launch l1 l2 l3 m1'), t('Special 2 starter', 'm2 jump a1 a2 a3 l1 l2 launch'), t('Charged start', 'smite dash l1 launch jump a1 a2 a3 l1 launch'), t('Bounce into the wave', 'smite dash l1 l2 l3 launch jump a1 a2 a3 m1'), t('All three specials', 'smite dash l1 l2 launch jump a1 a2 a3 m1 m3')],
-  Mars: [t('Wolf in the middle', 'l1 m3 l1 l2 l3 l4'), t('Wolf starter', 'm3 l1 l2 launch jump a1 a2 a3 jump dive'), t('Dash to keep going', 'l1 l2 l3 dash l1 l2 launch jump a1 a2 a3'), t('Two specials', 'm3 l1 l2 launch jump a1 a2 a3 m2'), t('Everything into the Super', 'm3 l1 l2 l3 dash l1 launch jump a1 a2 a3 wrath')],
-  Janus: [t('Doors under them', 'l1 l2 l3 launch m1 heavy'), t('Doors as a starter', 'm1 l1 launch jump a1 a2 a3 l1 l2 launch'), t('Charged start', 'smite dash jump dive l1 launch jump a1 a2 a3'), t('Two specials', 'smite dash l1 launch jump a1 m1 jump a1 a2 a3 m2'), t('Two air combos and a door slam', 'smite dash jump a1 a2 a3 m1 l1 launch jump a1 m3')],
-  Anubis: [t('Hold them with Special 2', 'l1 m2 l1 l2 l3 l4'), t('Special 3 lifts them', 'smite m3 jump a1 a2 a3 dive'), t('Charged start', 'smite m1 l1 l2 launch jump a1 a2 a3 dive'), t('Two specials', 'smite m1 l1 launch jump a1 a2 a3 dive m2'), t('Everything into the Super', 'heavy m2 dash l1 l2 launch jump a1 a2 a3 wrath')],
+  Cthulhu: [t('Special 3 in the middle', 'l1 m3 l1 l2 l3 launch'), t('Hold them with Special 2', 'l1 l2 l3 launch m2 heavy'), t('Special 3 starter', 'm3 l1 l2 launch jump a1 a2'), t('Charged start', 'smite dash l1 launch jump a1 a2 m2 l1 launch'), t('Everything into the Super', 'smite dash l1 l2 l3 launch jump a1 a2 wrath')],
+  Nyarlathotep: [t('Special 3 holds them', 'l1 l2 launch m3 heavy l1'), t('Pull them in with Special 1', 'heavy m1 l1 launch jump a1 a2 a3'), t('Charged start', 'smite dash l1 l2 l3 launch jump a1 a2 a3'), t('Two specials', 'heavy m1 l1 launch jump a1 a2 a3 dash m2'), t('Everything into the Super', 'heavy dash m1 l1 launch jump dive jump a1 a2 a3 wrath')],
+  Hastur: [t('Launch onto a trap', 'l1 launch m2 jump a1 a2'), t('Special 1 finish', 'l1 launch jump a1 a2 m1'), t('Charged start', 'smite dash jump a1 a2 l1 launch'), t('Mist after the bounce', 'smite dash jump a1 a2 m3 l1 l2 m1'), t('Everything into the Super', 'smite dash jump a1 a2 wrath')],
+  Ithaqua: [t('Rise with the third Light', 'l1 l2 l3 a1 a2 a3 a4 l1'), t('Special 2 slam', 'l1 l2 launch heavy m2 dive'), t('Dash in the air to keep hitting', 'throw a1 a2 dash a1 a2 a3 a4'), t('Charged start', 'smite dash l1 launch jump a1 a2 a3 a4 m2'), t('Everything into the Super', 'smite dash l1 l2 launch jump a1 a2 dash a1 a2 a3 a4 wrath')],
+  Zeus: [t('Lightning finish', 'l1 launch l1 l2 l3 m1'), t('Dash through with Special 2', 'l1 launch m2 l1 l2 l3'), t('Charged start', 'smite dash l1 l2 launch jump a1 a2 a3'), t('Special 2 after the bounce', 'smite dash l1 l2 launch jump a1 a2 a3 m2'), t('Everything into the Super', 'smite dash l1 l2 l3 launch jump a1 a2 a3 wrath')],
+  Poseidon: [t('Wave finish', 'l1 launch l1 l2 l3 m1'), t('Special 2 starter', 'm2 jump a1 a2 a3 l1 l2 launch'), t('Charged start', 'smite dash l1 launch jump a1 a2 a3 l1 launch'), t('Bounce into Special 1', 'smite dash l1 l2 launch jump a1 a2 a3 m1'), t('Bounce into Special 3', 'smite dash l1 l2 launch jump a1 a2 a3 m3')],
+  Mars: [t('Spears after the bounce', 'l1 l2 launch jump a1 a2 a3 m1'), t('Wolf holds them for a second string', 'l1 l2 l3 m3 l1 l2 launch jump a1 a2 a3'), t('Charged start', 'smite dash l1 l2 launch jump a1 a2 a3'), t('Two specials', 'l1 l2 m3 l1 launch jump a1 a2 a3 m1'), t('Everything into the Super', 'smite dash l1 l2 l3 launch jump a1 a2 a3 wrath')],
+  Janus: [t('Doors after the bounce', 'l1 l2 launch jump a1 a2 a3 m1'), t('Doors as a starter', 'm1 l1 launch jump a1 a2 a3 l1 l2 launch'), t('Charged start', 'smite dash l1 l2 l3 launch jump a1 a2 a3'), t('Two specials', 'smite dash l1 launch jump a1 m1 jump a1 a2 a3 m2'), t('Two air combos and a door slam', 'smite dash jump a1 a2 a3 m1 l1 launch jump a1 m3')],
+  Anubis: [t('Hold them with Special 2', 'l1 m2 l1 l2 l3 l4'), t('Special 3 after the bounce', 'l1 l2 launch jump a1 a2 a3 m3'), t('Charged start', 'smite dash l1 l2 launch jump a1 a2 a3 m1'), t('Two specials', 'smite m3 jump a1 a2 a3 m1'), t('Everything into the Super', 'heavy m2 dash l1 l2 launch jump a1 a2 a3 wrath')],
   Sekhmet: [t('Pounce finish', 'l1 l2 l3 l4 m1 heavy'), t('Slippery floor starter', 'm3 jump dive l1 launch jump a1 a2 a3 l1'), t('Charged start', 'smite dash l1 launch jump a1 a2 a3 l1 l2'), t('Two specials', 'smite m1 dash l1 launch jump a1 a2 a3 m2'), t('Two specials after the bounce', 'smite dash l1 l2 launch jump a1 a2 a3 m2 m1')],
 };
 export const TRIALS = Object.fromEntries((Object.keys(GODS) as GodId[]).map((g) => [g, [...basic(g), ...OWN[g]]])) as Record<GodId, Trial[]>;
