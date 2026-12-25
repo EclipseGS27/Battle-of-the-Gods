@@ -28,6 +28,16 @@ const chosen = (): Partial<Record<GodId, number>> => { try { return JSON.parse(l
 export const worn = (g: GodId) => { const n = chosen()[g] ?? 0; return n === 1 || n === 2 ? (owned(g, n) ? n : 0) : 0; };
 export const wear = (g: GodId, n: number) => { try { localStorage.setItem('skins', JSON.stringify({ ...chosen(), [g]: n })); } catch { /* a private window forgets */ } };
 export const portrait = (g: GodId, n = 0) => `./hero/${g}${n ? `-${n}` : ''}.webp`;
+const mugs = new Map<string, Promise<string>>();
+/** The painted face beside the health bar, in the colours of a skin. Made once, in the browser. */
+export function mug(g: GodId, n: number): Promise<string> {
+  const k = `${g}-${n}`, S = SKINS[g][n - 1]; let p = mugs.get(k); if (p) return p;
+  p = (async () => {
+    const im = new Image(); im.src = `./models/${g}.webp`; await im.decode(); const c = (S.paint ? repaint(new THREE.Texture(im), S.paint).image : document.createElement('canvas')) as HTMLCanvasElement, x = c.getContext('2d')!; if (!S.paint) { c.width = im.width; c.height = im.height; x.drawImage(im, 0, 0); }
+    if (S.grade) { const [r, gr, b, keep] = S.grade, d = x.getImageData(0, 0, c.width, c.height), px = d.data; for (let i = 0; i < px.length; i += 4) { const l = px[i] * .3 + px[i + 1] * .59 + px[i + 2] * .11; px[i] = (l + (px[i] - l) * keep) * r; px[i + 1] = (l + (px[i + 1] - l) * keep) * gr; px[i + 2] = (l + (px[i + 2] - l) * keep) * b; } x.putImageData(d, 0, 0); }
+    return new Promise<string>((ok, no) => c.toBlob((b) => (b ? ok(URL.createObjectURL(b)) : no(new Error('no picture'))), 'image/webp', .9));
+  })(); mugs.set(k, p); p.catch(() => mugs.delete(k)); return p;
+}
 /** The buttons to choose one. */
 export const chips = (g: GodId, now = worn(g)) => `<div class="skins" role="group" aria-label="Skin">${[0, 1, 2].map((n) => { const s = n ? SKINS[g][n - 1] : null, ok = owned(g, n), [a, b] = s?.chip ?? [GODS[g].color, '#1a1c28'], name = s?.name ?? 'Usual colors'; return `<button data-skin="${n}" aria-pressed="${n === now}" ${ok ? '' : 'aria-disabled="true"'} title="${ok ? name : `${name}. ${ASKS[n]}`}" aria-label="${ok ? name : `${name}, locked. ${ASKS[n]}`}" style="--a:${a};--b:${b}"></button>`; }).join('')}<span role="status">${now ? SKINS[g][now - 1].name : 'Skin'}</span></div>`;
 

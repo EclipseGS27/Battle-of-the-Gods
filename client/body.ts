@@ -50,21 +50,27 @@ const GRADE: Record<string, [number, number, number, number]> = { Cthulhu: [.4, 
   Zeus: [.5, .48, .47, 1.18], Anubis: [.5, .48, .47, 1.18], Poseidon: [.5, .48, .47, 1.18], Mars: [.5, .48, .47, 1.18], Janus: [.5, .48, .47, 1.18], Sekhmet: [.5, .48, .47, 1.18] };
 /** veil: seen through, when a body stands between the camera and the one you play. */
 const GONE = `if (veil > .5 && mod(floor(gl_FragCoord.x) + 2.*floor(gl_FragCoord.y), 4.) > .5) discard; if (gone > 0.) { float n = .62*texture2D(grain, vSpot.xy*.42 + vSpot.zz*.21).r + .38*texture2D(grain, vSpot.zy*1.3 + vSpot.xx*.5).b; burn = n - gone*1.05; if (burn < 0.) discard; }`;
-function skinMaterial(src: THREE.MeshStandardMaterial, sway: boolean, skin: Skin) {
+/** The gods are painted, not lit: three flat tones whose borders are brush strokes that stay on the body, ink in the creases, a dry stroke of light along the edges, and shadows that take the colour of the air.
+ *  How much sky a point sees and whether it is a crease or an edge come with the model (_shade, made by tools/sculpt/shade.py). */
+function skinMaterial(src: THREE.MeshStandardMaterial, sway: boolean, skin: Skin, baked = false) {
   const m = src.clone(), lag = !!skin.lagTexture; m.metalness = 0; m.metalnessMap = null; m.side = THREE.DoubleSide;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { grain: { value: noise() } }, skin); move(s, sway, lag, false);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 tint, ember, sun, grade; uniform float pure; uniform float flash, gone, glow, veil; uniform sampler2D grain; varying vec3 vSpot;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n varying vec3 vOwn, vWay; varying vec2 vLit; ${baked ? 'attribute vec4 _shade;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n vOwn = position; vWay = normal; vLit = ${baked ? '_shade.xy' : 'vec2(1., .5)'};`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 tint, ember, sun, grade; uniform float pure; uniform float flash, gone, glow, veil; uniform sampler2D grain; varying vec3 vSpot, vOwn, vWay; varying vec2 vLit;\nfloat dab(vec2 p){ p = mat2(.88, .47, -.47, .88)*p; return texture2D(grain, p*vec2(1.1, 6.5)).r*.8 + texture2D(grain, p*vec2(2.3, 11.) + .37).r*.2; }')
       .replace('#include <opaque_fragment>', `float burn = 1.; ${GONE}
         vec3 V = normalize(vViewPosition), N = normalize(normal), L = normalize((viewMatrix*vec4(sun, 0.)).xyz), base = diffuseColor.rgb; float keep = dot(base, vec3(.3, .59, .11)); base = mix(vec3(keep), base, pure)*grade*1.9 + .014;
-        // light and dark with one hard edge between them, as if inked
-        float day = smoothstep(.0, .035, dot(N, L) - .1), high = smoothstep(.0, .03, dot(N, normalize(L + V)) - .9)*day; vec3 shade = base*mix(vec3(.34, .36, .52), tint, .22); vec3 c = mix(shade*.95, base*1.25, day) + base*high*.35;
-        c += base*max(vec3(0.), reflectedLight.directDiffuse - 1.1)*.35; // blasts light the body
+        vec3 way = pow(abs(normalize(vWay)), vec3(4.)); way /= way.x + way.y + way.z; float brush = dab(vOwn.zy)*way.x + dab(vOwn.xz)*way.y + dab(vOwn.xy)*way.z - .5, sky = vLit.x, fold = vLit.y*2. - 1.;
+        float lit = (dot(N, L)*.5 + .5)*mix(.62, 1., smoothstep(.1, .75, sky)) + fold*.07 + brush*.34, day = smoothstep(.535, .56, lit), high = smoothstep(.83, .85, lit)*day, deep = 1. - smoothstep(.29, .32, lit*.62 + sky*.3 + brush*.1);
+        vec3 cold = mix(vec3(.30, .33, .52), tint, .18), shade = base*cold*1.05 + tint*.012, c = mix(shade, base*vec3(1.16, 1.1, 1.02), day); c = mix(c, base*vec3(1.5, 1.4, 1.2) + .02, high*.8); c = mix(c, base*cold*.42, deep*(1. - day*.6));
+        c += (base*.55 + .03)*smoothstep(.5, .62, fold + brush*.9)*(.25 + .75*day); // the edges catch the light
+        float pen = smoothstep(-.86, -.62, fold + brush*.7); c *= mix(.16, 1., pen); // ink runs into the creases
+        c += base*max(vec3(0.), min(reflectedLight.directDiffuse - 1.1, vec3(1.4)))*.28; // blasts light the body
         float rim = 1. - clamp(dot(N, V), 0., 1.); c += tint*smoothstep(.62, .68, rim)*(.32 + .9*glow)*(.35 + .65*step(0., N.y)); c += tint*glow*.12;
         if (gone > 0.) c = c*smoothstep(0., .2, burn) + ember*(3.*smoothstep(.06, 0., burn) + .4*smoothstep(.2, 0., burn));
-        outgoingLight = mix(c, vec3(1.) + ember*.6, flash*(.55 + .45*rim));
+        outgoingLight = mix(c, (vec3(1.05, 1.02, .95)*mix(.62, 1., day)*mix(.8, 1., 1. - deep) + ember*.25)*mix(.05, 1., pen*smoothstep(-.7, -.3, fold + brush*.8)), min(1., flash*1.1)); // struck: for a moment only the drawing is left, ink on white
         #include <opaque_fragment>`);
-  }; m.customProgramCacheKey = () => `god${sway ? 's' : ''}${lag ? 'l' : ''}`; return m;
+  }; m.customProgramCacheKey = () => `god${sway ? 's' : ''}${lag ? 'l' : ''}${baked ? 'b' : ''}`; return m;
 }
 function inkMaterial(sway: boolean, skin: Skin, bones = true, thin = false) {
   const m = new THREE.MeshBasicMaterial({ color: '#050409', side: THREE.BackSide }), lag = !!skin.lagTexture;
@@ -104,12 +110,12 @@ export class Body {
     this.skin = { flash: { value: 0 }, gone: { value: 0 }, ember: { value: c.clone() }, tint: { value: c.clone() }, glow: { value: 0 }, grade: { value: new THREE.Color(...((G ?? [1, 1, 1]).slice(0, 3) as [number, number, number])) }, veil: { value: 0 }, pure: { value: G?.[3] ?? 1.1 }, fury: { value: 0 }, time: { value: Math.random() * 9 }, sun: { value: new THREE.Vector3(.5, .8, .35).normalize() }, lagOn: { value: 1 }, line: { value: .0052 } };
     const meshes: THREE.SkinnedMesh[] = []; this.model.traverse((o) => { if ((o as THREE.Bone).isBone) this.bones.set(o.name, o); if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh); });
     for (const m of meshes) { const sway = !!m.geometry.attributes._sway, skin = { ...this.skin }; if (m.geometry.attributes._soft) { const d = new Drag(m.skeleton); this.drags.push(d); skin.lagTexture = { value: d.texture }; }
-      m.material = skinMaterial(m.material as THREE.MeshStandardMaterial, sway, skin); if (coat?.map) (m.material as THREE.MeshStandardMaterial).map = coat.map; m.castShadow = true; m.frustumCulled = false; const ink = new THREE.SkinnedMesh(m.geometry, inkMaterial(sway, skin, true, !!m.geometry.attributes._ink)); ink.bind(m.skeleton, m.bindMatrix); ink.frustumCulled = false; ink.position.copy(m.position); ink.quaternion.copy(m.quaternion); ink.scale.copy(m.scale); m.parent!.add(ink); }
+      m.material = skinMaterial(m.material as THREE.MeshStandardMaterial, sway, skin, !!m.geometry.attributes._shade); if (coat?.map) (m.material as THREE.MeshStandardMaterial).map = coat.map; m.castShadow = true; m.frustumCulled = false; const ink = new THREE.SkinnedMesh(m.geometry, inkMaterial(sway, skin, true, !!m.geometry.attributes._ink)); ink.bind(m.skeleton, m.bindMatrix); ink.frustumCulled = false; ink.position.copy(m.position); ink.quaternion.copy(m.quaternion); ink.scale.copy(m.scale); m.parent!.add(ink); }
     for (const s of LEGS) { const f = DIGITS.map((n) => this.bones.get(`${s}_${n}1`)); if (f.some((x) => !x)) continue; const m = s === 'L' ? -1 : 1, d = f[2]!.position.clone().add(f[3]!.position).normalize(), n = new THREE.Vector3(0, 0, 1).addScaledVector(d, -d.z).normalize(), a = d.clone().cross(n).multiplyScalar(m), dirs = DIGITS.map((x) => { const v = this.bones.get(`${s}_${x}2`)!.position.clone(); return v.addScaledVector(n, -v.dot(n)).normalize(); });
       this.palms.set(s, { d, n, a, dirs, fan: dirs.map((v) => Math.atan2(v.dot(a), v.dot(d)) / D * m), knuckle: f[2]!.position.clone().add(f[3]!.position).multiplyScalar(.5), r: f[1]!.position.distanceTo(f[4]!.position) / 6 }); }
     const metal = this.metal = { ...this.skin, grade: { value: new THREE.Color(.5, .45, .45) }, pure: { value: .92 } };
     for (const { spec, mesh } of a.held ?? []) {
-      const b = this.bones.get(spec.joint), next = b?.children.find((o) => (o as THREE.Bone).isBone); if (!b) continue; const o = new THREE.Mesh(mesh.geometry, skinMaterial(mesh.material as THREE.MeshStandardMaterial, false, metal)), ink = new THREE.Mesh(mesh.geometry, inkMaterial(false, this.skin, false)); o.castShadow = true; o.frustumCulled = ink.frustumCulled = false; o.add(ink);
+      const b = this.bones.get(spec.joint), next = b?.children.find((o) => (o as THREE.Bone).isBone); if (!b) continue; const o = new THREE.Mesh(mesh.geometry, skinMaterial(mesh.material as THREE.MeshStandardMaterial, false, metal, !!mesh.geometry.attributes._shade)), ink = new THREE.Mesh(mesh.geometry, inkMaterial(false, this.skin, false)); o.castShadow = true; o.frustumCulled = ink.frustumCulled = false; o.add(ink);
       const side = spec.joint[0], palm = spec.turn ? undefined : this.palms.get(side), at = new THREE.Vector3(), turn = new THREE.Quaternion();
       if (palm) { const up = palm.a.clone().applyAxisAngle(palm.n, (side === 'L' ? 1 : -1) * (spec.lean ?? 0) * D), z = palm.n, x = up.clone().cross(z); turn.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, up, z)).multiply(q.setFromAxisAngle(e3.set(0, 1, 0), (spec.spin ?? 0) * D)); at.copy(palm.knuckle).multiplyScalar(.97).addScaledVector(palm.n, palm.r * 1.05 + (spec.thick ?? .01)); }
       else { turn.setFromEuler(e.set(...((spec.turn ?? [0, 0, 0]).map((v) => v * D) as [number, number, number]), 'ZYX')); if (next) at.copy(next.position).multiplyScalar((spec.at ?? [.5, 0])[0]); at.z += (spec.at ?? [.5, 0])[1]; }

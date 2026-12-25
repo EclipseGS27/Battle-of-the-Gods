@@ -7,7 +7,7 @@ const SUN: [number, number] = [293, 9], CHURCH = 317, FAR = 84, R = RULES.arena,
 export class Plaza extends Vista {
   surface: Surface = 'marble';
   constructor() {
-    super({ sun: heading(...SUN), light: '#ffd9ae', shade: '#5d4a7c', haze: '#c47a80', glare: '#f0a070', near: 46, far: 240 }, new Trace(8, .9, .9), { sunRound: SUN[0], lampLow: -1.5, ground: '#7a4a58' });
+    super({ sun: heading(...SUN), light: '#ffd9ae', shade: '#5d4a7c', haze: '#c47a80', glare: '#f0a070', near: 46, far: 240, night: [.32, .27, .5], pool: [1.28, 1.06, .82] }, new Trace(8, .9, .9), { sunRound: SUN[0], lampLow: -1.5, ground: '#7a4a58' });
     const air = this.air, g = this.group, line = ink(air, { color: '#1d1024' }), thin = ink(air, { color: '#241430', width: .0011 }), d = dice(31);
     g.add(sky(air, { clouds: 'sky-dusk', up: '#2b2a5c', mid: '#a4567c', low: '#ffab6a', cloud: ['#5e4478', '#cf7480', '#ffd6a0'], disc: '#fff0c4', size: 4.6, lie: true }));
     const marble = toon(air, { color: '#e6d8c8', brush: .45, grain: .09, brick: .95 }), gilt = toon(air, { color: '#d79a3e', brush: .6, grain: .12, brick: .7 }), plain = toon(air, { color: '#e2d3c4', brush: .5, grain: .2 });

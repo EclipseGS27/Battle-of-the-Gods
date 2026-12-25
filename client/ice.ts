@@ -8,7 +8,7 @@ export class Ice extends Vista {
   surface: Surface = 'snow';
   constructor() {
     // trodden snow takes about half a minute to blow over again
-    super({ sun: heading(...MOON), light: '#cfe0ff', shade: '#324a80', haze: '#3d5c8c', glare: '#4d72a8', near: 40, far: 210 }, new Trace(256, .9, .9990), { sunRound: MOON[0], lampLow: .3, ground: '#22345c' });
+    super({ sun: heading(...MOON), light: '#cfe0ff', shade: '#324a80', haze: '#3d5c8c', glare: '#4d72a8', near: 40, far: 210, night: [.6, .68, .9], pool: [1.3, 1.16, .92] }, new Trace(256, .9, .9990), { sunRound: MOON[0], lampLow: .3, ground: '#22345c' });
     const air = this.air, g = this.group, line = ink(air, { color: '#050914' }), thin = ink(air, { color: '#080e1e', width: .0012 }), d = dice(67);
     g.add(sky(air, { clouds: 'sky-lake', up: '#050a1c', mid: '#10244c', low: '#3a5f90', cloud: ['#101d3c', '#22395f', '#6f90bb'], disc: '#ffffff', size: 5.6, stars: 1.1, moon: true, aurora: true }));
     // the shore climbs away from the ice in all directions, and mountains close it in

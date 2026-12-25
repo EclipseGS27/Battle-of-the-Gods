@@ -6,9 +6,9 @@ const SUN: [number, number] = [278, 13], HAND = { round: 300, far: 54, size: .84
 export class Lake extends Vista {
   surface: Surface = 'water';
   constructor() {
-    super({ sun: heading(...SUN), light: '#ffe9b8', shade: '#38606a', haze: '#5f9a98', glare: '#e2e2b4', near: 34, far: 190 }, new Trace(256, .985, .9), { sunRound: SUN[0], lampLow: .25, ground: '#0b3a3e' });
+    super({ sun: heading(...SUN), light: '#ffe9b8', shade: '#38606a', haze: '#5f9a98', glare: '#8fb09a', near: 34, far: 190, night: [.26, .4, .5], pool: [1.25, 1.12, .88] }, new Trace(256, .985, .9), { sunRound: SUN[0], lampLow: .25, ground: '#0b3a3e' });
     const air = this.air, g = this.group, line = ink(air, { color: '#071318' }), thin = ink(air, { color: '#0b1c22', width: .0014 }), d = dice(9);
-    g.add(sky(air, { clouds: 'sky-lake', up: '#0f2f40', mid: '#38737a', low: '#a3bb9c', cloud: ['#4d8188', '#9fbfae', '#f4ecc6'], disc: '#fffbe0', size: 3.1 }));
+    g.add(sky(air, { clouds: 'sky-lake', up: '#0f2f40', mid: '#2c6672', low: '#6d9c94', cloud: ['#3f747c', '#7fa89e', '#d8d8b4'], disc: '#fffbe0', size: 3.1 }));
     // the valley: low hills under the sun, cliffs behind you
     const steep = (a: number) => { const q = Math.abs(((a - SUN[0] + 540) % 360) - 180); return THREE.MathUtils.smoothstep(q, 20, 110); };
     const high = (a: number, k: number, x: number, z: number) => { const s = steep(a), shore = -1.6 + 3.4 * THREE.MathUtils.smoothstep(k + .06 * rough(x * .08, 0, z * .08), .03, .14), up = THREE.MathUtils.smoothstep(k, .16 - .04 * s, .62 - .22 * s); return shore + up * (8 + 30 * s) * Math.max(0, 2.3 * ridge(x * .023, 0, z * .023) - 1.02) * (.8 + .3 * rough(x * .05, 3, z * .05)) + up * (3 + 9 * s) * ridge(x * .085, 0, z * .085, 4); };

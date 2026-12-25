@@ -62,10 +62,11 @@ function smokeMaterial() {
       vec4 look(vec2 q){ return book == 0 ? texture2D(b0, q) : book == 1 ? texture2D(b1, q) : book == 2 ? texture2D(b2, q) : book == 3 ? texture2D(b3, q) : texture2D(b4, q); }
       vec4 page(float f){ f = min(f, 63.); vec2 c = vec2(mod(f, 8.), floor(f/8.)); return look(vec2((c.x + clamp(u.x, .004, .996))/8., 1. - (c.y + 1. - clamp(u.y, .004, .996))/8.)); }
       void main(){ float f = pow(k, .82)*60., i = floor(f); vec4 s = mix(page(i), page(i + 1.), f - i); float floor_ = book == ${BOOKS.indexOf('splash')} ? smoothstep(0., max(.22, big*.18), high - big*.9*(u.x - .5)*(u.x - .5)) : smoothstep(0., .22, high), end = smoothstep(1., .72, k);
-        float a = s.a*tint.a*floor_*end; vec3 c, h;
-        if (book == 4) { c = tint.rgb*(.25 + 1.1*s.r*key + .5*s.b*cool); h = (hot.rgb*.5 + .3)*s.g*hot.a*.55*end*floor_; }
-        else { c = tint.rgb*(.1 + 1.25*s.r*key + .9*s.b*cool); float g = s.g*end*floor_; h = hot.rgb*g*hot.a*.62 + (hot.rgb*.6 + .4)*pow(max(g, 0.), 3.)*hot.a*.6; c += hot.rgb*s.g*.35*min(1., hot.a); }
-        if (a + h.r + h.g + h.b < .004) discard; gl_FragColor = vec4(c*a + h, a);
+        // drawn, not misty: one flat light, one flat shadow and a dark edge, and it tears open as it goes
+        float body = s.a*floor_, th = mix(.2, .66, k*k), a = smoothstep(th, th + .05, body)*min(1., tint.a*1.3), edge = 1. - smoothstep(th + .1, th + .16, body), lit = smoothstep(.40, .44, s.r + .25*s.b); vec3 c = tint.rgb*mix(vec3(.62, .6, .78), vec3(1.75, 1.68, 1.55), lit) + mix(.008, .025, lit), h = vec3(0.);
+        c = mix(c, hot.rgb*1.2 + .015, smoothstep(.46, .5, s.g*(1. - k*.5))*min(1., hot.a)*.9); c = mix(c, tint.rgb*.1 + vec3(.012, .01, .02), edge*.92);
+        if (book == 4) c = mix(tint.rgb*mix(vec3(.5, .62, .7), vec3(1.05), lit), tint.rgb*.12, edge*.92);
+        c /= max(1., max(c.r, max(c.g, c.b))/1.05); if (a < .01) discard; gl_FragColor = vec4(c*a + h, a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, toneMapped: false });
@@ -161,6 +162,7 @@ export class Vfx {
     for (let i = 0; i < 3; i++) { const l = new THREE.PointLight('#fff', 0, 9, 1.6); this.group.add(l); this.lamps.push({ l, t: 1, life: 1, power: 0 }); }
     for (const r of [this.smokes, this.sparkle, ...Object.values(this.bits)]) r.mesh.visible = false;
   }
+  /** Light adds up: against a bright sky the same burst would hide both bodies, so it is dimmer there. */ bright = 1;
   private share = 1;
   /** Fewer particles and no lamps of its own, for weaker machines. */
   lean(share: number, lamps: boolean) { this.share = share; this.lamps.forEach((x, i) => { x.l.visible = lamps || !i; }); }
@@ -169,13 +171,13 @@ export class Vfx {
   clear() { for (const x of this.live) x.t = x.life; this.later = []; }
   after(s: number, f: () => void) { this.later.push({ t: now.value + s, f }); }
   smoke(book: Book, at: V3, o: Puff = {}) {
-    const c = hdr(o.color ?? '#6a6460'), h = hdr(o.heat ?? '#000'), v = o.vel ?? v3(), life = (o.life ?? 1.2) * rnd(.88, 1.12), s = o.size ?? 1;
+    const c = hdr(o.color ?? '#6a6460'), h = hdr(o.heat ?? '#000'), v = o.vel ?? v3(), life = (o.life ?? 1.2) * rnd(.88, 1.12), s = (o.size ?? 1) * .72; // drawn smoke has a hard edge and would cover more than mist does
     this.smokes.put(life, [at.x, at.y, at.z, now.value], [v.x, v.y, v.z, life], [s, s * (o.grow ?? 1.5), o.turn ?? 0, BOOKS.indexOf(book)], [c.r, c.g, c.b, o.alpha ?? .85], [h.r, h.g, h.b, o.heat ? o.power ?? 2 : 0], [o.drag ?? 2.5, o.rise ?? 0, o.spin ?? 0, Math.random() - .5]);
   }
   /** A low wall of dust rolling out from a point. */
   dust(at: V3, r: number, color = '#5c544c', n = 7, heat?: string) {
     if (at.y < .6) this.struck?.(at, r);
-    if (this.surface === 'water') { this.smoke('splash', v3(at.x, .34 * r, at.z), { size: r * 1.5, grow: 1.35, life: .62, color: '#bfe6df', alpha: .8 }); this.sparks(at.clone().setY(.08), { n: Math.round(8 + r * 22), color: '#d8fff6', power: .9, speed: 2 + r * 2.4, up: 1.1, life: .6, fall: 13, drag: .7, size: .03, from: r * .4, stretch: .5 }); return; }
+    if (this.surface === 'water') { this.smoke('splash', v3(at.x, .34 * r, at.z), { size: r * 1.2, grow: 1.35, life: .5, color: '#4f9a94', alpha: .7 }); this.sparks(at.clone().setY(.08), { n: Math.round(8 + r * 22), color: '#d8fff6', power: .9, speed: 2 + r * 2.4, up: 1.1, life: .6, fall: 13, drag: .7, size: .03, from: r * .4, stretch: .5 }); return; }
     if (this.surface === 'marble') color = '#cdb39c';
     if (this.surface === 'snow') { color = '#d3e2f3'; this.sparks(at.clone().setY(.1), { n: Math.round(6 + r * 26), color: '#e6f2ff', power: .9, speed: 1.5 + r * 2, up: .9, life: 1.3, fall: 2.4, drag: 2, size: .028, from: r * .6, stretch: .15 }); }
     if (this.surface === 'grass') { color = '#c79a4a'; n = Math.ceil(n * .6); this.sparks(at.clone().setY(.15), { n: Math.round(6 + r * 26), color: '#f3bd4c', power: .85, speed: 1.6 + r * 2, up: .8, life: 1.5, fall: 1.6, drag: 2.2, size: .034, from: r * .6, stretch: .35 }); }
@@ -200,10 +202,10 @@ export class Vfx {
     const c = hdr(color, 2.8); for (let i = 0; i < n; i++) { const L = life * rnd(.75, 1.15); this.sparkle.put(L, [from.x + rnd(-.1, .1), from.y + rnd(-.05, .12), from.z + rnd(-.1, .1), now.value], [to.x + rnd(-.25, .25), to.y + rnd(-.25, .25), to.z + rnd(-.25, .25), 1.6], [c.r, c.g, c.b, .045 * size * rnd(.6, 1.3)], [1, .5, L, 1]); }
   }
   debris(at: V3, o: Bits) {
-    const c = hdr(o.color), dir = o.dir?.clone().normalize(), many = Math.ceil(o.n * this.share);
+    const c = hdr(o.color), dir = o.dir?.clone().normalize(), many = Math.ceil(o.n * this.share * (o.kind === 'rock' ? .7 : 1)), small = o.kind === 'rock' ? .62 : 1;
     for (let i = 0; i < many; i++) {
       const a = rnd(6.283), s = (o.speed ?? 3) * rnd(.35, 1.2), d = v3(Math.cos(a) * s, (o.up ?? 4) * rnd(.45, 1.15), Math.sin(a) * s); if (dir) d.multiplyScalar(o.spread ?? .5).addScaledVector(dir, s); const life = (o.life ?? 1.6) * rnd(.7, 1.2), k = rnd(.65, 1.25), from = o.from ?? .2;
-      this.bits[o.kind].put(life, [at.x + Math.cos(a) * from * rnd(), Math.max(.05, at.y), at.z + Math.sin(a) * from * rnd(), now.value], [d.x, d.y, d.z, life], [c.r * k, c.g * k, c.b * k, (o.size ?? .12) * rnd(.4, 1.3)], [rnd(), rnd(), rnd(), rnd(-14, 14)]);
+      this.bits[o.kind].put(life, [at.x + Math.cos(a) * from * rnd(), Math.max(.05, at.y), at.z + Math.sin(a) * from * rnd(), now.value], [d.x, d.y, d.z, life], [c.r * k, c.g * k, c.b * k, (o.size ?? .12) * small * rnd(.4, 1.3)], [rnd(), rnd(), rnd(), rnd(-14, 14)]);
     }
   }
   light(at: V3, color: string, power = 30, life = .5, reach = 9) { const s = this.lamps.filter((x) => x.l.visible).reduce((a, b) => (b.t / b.life > a.t / a.life ? b : a)); s.l.color.set(color); s.l.position.copy(at); s.l.distance = reach; s.t = 0; s.life = life; s.power = power * .5; }
@@ -299,18 +301,18 @@ export class Vfx {
   }
   /** Rays standing out of a point, for things too bright to look at. */
   rays(at: V3, r: number, color: string, life = .6, n = 9) {
-    const u = { t: now, k: { value: 0 }, n: { value: n }, color: { value: hdr(color, 1.05) }, seed: { value: rnd(9) }, grain: { value: noise() } };
+    const u = { t: now, k: { value: 0 }, n: { value: n }, color: { value: hdr(color, 1.05 * this.bright) }, seed: { value: rnd(9) }, white: { value: this.bright }, grain: { value: noise() } };
     const m = new THREE.Mesh(quad, new THREE.ShaderMaterial({ uniforms: u, ...PREMUL, vertexShader: 'varying vec2 v; void main(){ v = uv*2. - 1.; vec4 c = modelViewMatrix*vec4(0., 0., 0., 1.); c.xy += position.xy*length(modelMatrix[0].xyz); c.z += .4; gl_Position = projectionMatrix*c; }',
-      fragmentShader: `varying vec2 v; uniform float t, k, n, seed; uniform vec3 color; ${NOISE}
+      fragmentShader: `varying vec2 v; uniform float t, k, n, seed, white; uniform vec3 color; ${NOISE}
         void main(){ float r = length(v), a = atan(v.y, v.x)/6.2832; float s = texture2D(grain, vec2(a*n*.111 + seed, seed + t*.05)).b, s2 = texture2D(grain, vec2(a*n*.25 - seed, seed*2. - t*.08)).a; float out_ = 1. - pow(1. - min(1., k*3.2), 3.), len = out_*(.35 + .75*s*s2*1.6); float ray = pow(s, 5.)*2.8*(.4 + s2)*smoothstep(len, len*.15, r)*smoothstep(0., .06, r - k*.35);
-          float heart = exp(-18.*r)*1.6*(1. - k); vec3 c = color*(ray + heart) + vec3(1.)*(pow(ray, 2.)*.25 + heart*.6); gl_FragColor = vec4(c*(1. - k)*(1. - k)*smoothstep(1., .8, r), 0.);
+          float heart = exp(-18.*r)*1.6*(1. - k); vec3 c = color*(ray + heart) + vec3(white)*(pow(ray, 2.)*.25 + heart*.6); gl_FragColor = vec4(c*(1. - k)*(1. - k)*smoothstep(1., .8, r), 0.);
           #include <colorspace_fragment>
         }` })); m.position.copy(at); m.scale.setScalar(r * 2); m.renderOrder = 10; this.add(m, life, (_t, k) => { u.k.value = k; });
   }
   /** An effect drawn in TsubuNova (MIT, see public/tn/LICENSE): 64 frames on one sheet, always facing the camera, or lying on the ground. */
   sheet(name: string, at: V3, o: { size: number; life: number; from?: number; to?: number; color?: string; power?: number; flat?: boolean; follow?: () => V3; alpha?: number }) {
     let t = sheets.get(name); if (!t) { t = new THREE.TextureLoader().load(`./tn/${name}.webp`); t.colorSpace = THREE.SRGBColorSpace; sheets.set(name, t); }
-    const u = { map: { value: t }, f: { value: 0 }, k: { value: 0 }, tint: { value: hdr(o.color ?? '#ffffff', (o.power ?? 1.6) * (o.color ? .8 : .5)) }, keep: { value: o.color ? 1 : 0 }, dark: { value: o.alpha ?? .35 } };
+    const u = { map: { value: t }, f: { value: 0 }, k: { value: 0 }, tint: { value: hdr(o.color ?? '#ffffff', (o.power ?? 1.6) * (o.color ? .8 : .5) * this.bright) }, keep: { value: o.color ? 1 : 0 }, dark: { value: o.alpha ?? .35 } };
     const m = new THREE.Mesh(quad, new THREE.ShaderMaterial({ uniforms: u, ...PREMUL, side: THREE.DoubleSide, vertexShader: o.flat ? 'varying vec2 v; varying float low; void main(){ v = uv; low = 1.; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }' : 'varying vec2 v; varying float low; void main(){ v = uv; vec4 c = modelViewMatrix*vec4(0., 0., 0., 1.); c.xy += position.xy*length(modelMatrix[0].xyz); low = (inverse(viewMatrix)*c).y; c.z += .5; gl_Position = projectionMatrix*c; }',
       fragmentShader: `varying vec2 v; varying float low; uniform sampler2D map; uniform float f, k, keep, dark; uniform vec3 tint; vec4 at(float i){ i = min(i, 63.); return texture2D(map, vec2((mod(i, 8.) + clamp(v.x, .012, .988))/8., 1. - (floor(i/8.) + 1. - clamp(v.y, .012, .988))/8.)); }
         void main(){ float i = floor(f); vec4 a = mix(at(i), at(i + 1.), f - i); float e = smoothstep(1., .62, length(v - .5)*2.)*smoothstep(1., .82, k)*smoothstep(.0, .7, low); vec3 c = a.rgb; c = mix(c, vec3(max(c.r, max(c.g, c.b))), keep)*tint; gl_FragColor = vec4(c*a.a*e, a.a*e*dark);
@@ -326,6 +328,17 @@ export class Vfx {
           for (int i = 0; i < 9; i++) { float f = float(i), q = h(f), back = step(7., f), an = (h(f + 20.) - .5)*mix(1.7, 1.2, back) + 3.1416*back; vec2 d = vec2(cos(an), sin(an)); float along = dot(p, d), far = abs(dot(p, vec2(-d.y, d.x))), head = open*(.34 + .5*q)*mix(1., .5, back), tail = head*(.25 + .75*k); float u = clamp((along - tail)/max(.001, head - tail), 0., 1.); c += mix(color, hot, u)*step(tail, along)*step(along, head)*smoothstep(.0075*u*(1. - k*.7) + .0015, 0., far)*(1. - k)*.8; }
           gl_FragColor = vec4(c, 0.);`);
   }
+  /** The last blow of a round, as a picture: a disc of turning rays, flat colour and ink, stands behind the one who falls. */
+  emblem(at: V3, color: string, size: number, life: number) {
+    const u = { k: { value: 0 }, t: now, color: { value: new THREE.Color(color) }, grain: { value: noise() } };
+    const m = new THREE.Mesh(quad, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 v; void main(){ v = uv*2. - 1.; vec4 c = modelViewMatrix*vec4(0., 0., 0., 1.); c.xy += position.xy*length(modelMatrix[0].xyz); c.z -= 1.9; gl_Position = projectionMatrix*c; }',
+      fragmentShader: `varying vec2 v; uniform float k, t; uniform vec3 color; uniform sampler2D grain;
+        void main(){ float a = atan(v.y, v.x), n = texture2D(grain, vec2(cos(a), sin(a))*.16 + .5).r, in_ = min(1., k*9.), pop = 1. - pow(1. - in_, 3.) + .12*sin(in_*3.1416), R = .8*pop + (n - .5)*.1, r = length(v), hole = smoothstep(.72, 1., k)*1.05; if (r > R || r < hole*R) discard;
+          float turn = a*12./3.1416 + t*.8, ray = step(0., sin(turn)), rough = texture2D(grain, v*.5).b; vec3 pale = mix(color, vec3(1., .9, .68), .78), c = mix(pale, mix(color, vec3(.95, .6, .2), .25)*.85, ray*step(.18, r)); c *= .93 + .1*step(.5, rough);
+          float ring = smoothstep(.012, .006, abs(r - R*.88)); c = mix(c, vec3(.03, .02, .05), max(ring, max(step(R - .035, r), step(r, hole*R + .03)*step(.01, hole)))); gl_FragColor = vec4(c*1.05, 1.);
+          #include <colorspace_fragment>
+        }` })); m.position.copy(at); m.scale.setScalar(size); m.renderOrder = 2; this.add(m, life, (_t, k) => { u.k.value = k; });
+  }
   /** The same light with no blow behind it: where something bursts, strikes or appears. */
   pop(at: V3, size: number, color: string, life = .15) { this.spark(at, v3(0, 1, 0), size * 1.8, color, '#ffffff', Math.max(.2, life * 1.5)); }
   /** What the blow knocks out of the far side: a splash of the god's colour, thrown like paint, that tears into drops and is gone. Behind the body. */
@@ -337,7 +350,7 @@ export class Vfx {
   }
   /** A square turned the way of the blow, flat to the camera: x runs along it from .3 behind the point to .9 past it. */
   private hit(at: V3, dir: V3, size: number, color: string, hot: string, life: number, near: number, paint: string) {
-    const u = { k: { value: 0 }, seed: { value: rnd(9) }, d: { value: dir.clone().normalize() }, color: { value: hdr(color, 1.5) }, hot: { value: hdr(hot, 2.2) }, grain: { value: noise() }, near: { value: near } };
+    const u = { k: { value: 0 }, seed: { value: rnd(9) }, d: { value: dir.clone().normalize() }, color: { value: hdr(color, 1.5) }, hot: { value: hdr(hot, 2.2 * this.bright) }, grain: { value: noise() }, near: { value: near } };
     const m = new THREE.Mesh(quad, new THREE.ShaderMaterial({ uniforms: u, ...PREMUL, vertexShader: 'varying vec2 v; uniform vec3 d; uniform float near; void main(){ v = uv; vec4 c = modelViewMatrix*vec4(0., 0., 0., 1.); vec3 q = (viewMatrix*vec4(d, 0.)).xyz; float flat_ = length(q.xy); vec2 x = flat_ > .05 ? q.xy/flat_ : vec2(0., 1.), y = vec2(-x.y, x.x); c.xy += (x*(uv.x*1.2 - .3)*max(.6, flat_) + y*(uv.y - .5)*1.2)*length(modelMatrix[0].xyz); c.z += near; gl_Position = projectionMatrix*c; }',
       fragmentShader: `varying vec2 v; uniform float k, seed; uniform vec3 color, hot; uniform sampler2D grain; float h(float x){ return fract(sin(x*91.7 + seed*13.)*4375.5); }
         void main(){ vec2 p = vec2(v.x*1.2 - .3, (v.y - .5)*1.2); float r = length(p), a = atan(p.y, p.x); ${paint}
