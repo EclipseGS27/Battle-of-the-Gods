@@ -63,10 +63,10 @@ function smokeMaterial() {
       vec4 page(float f){ f = min(f, 63.); vec2 c = vec2(mod(f, 8.), floor(f/8.)); return look(vec2((c.x + clamp(u.x, .004, .996))/8., 1. - (c.y + 1. - clamp(u.y, .004, .996))/8.)); }
       void main(){ float f = pow(k, .82)*60., i = floor(f); vec4 s = mix(page(i), page(i + 1.), f - i); float floor_ = book == ${BOOKS.indexOf('splash')} ? smoothstep(0., max(.22, big*.18), high - big*.9*(u.x - .5)*(u.x - .5)) : smoothstep(0., .22, high), end = smoothstep(1., .72, k);
         // drawn, not misty: one flat light, one flat shadow and a dark edge, and it tears open as it goes
-        float body = s.a*floor_, th = mix(.2, .66, k*k), a = smoothstep(th, th + .05, body)*min(1., tint.a*1.3), edge = 1. - smoothstep(th + .1, th + .16, body), lit = smoothstep(.40, .44, s.r + .25*s.b); vec3 c = tint.rgb*mix(vec3(.62, .6, .78), vec3(1.75, 1.68, 1.55), lit) + mix(.02, .1, lit), h = vec3(0.);
-        c = mix(c, hot.rgb*1.15 + .12, smoothstep(.46, .5, s.g*(1. - k*.5))*min(1., hot.a)*.9); c = mix(c, tint.rgb*.1 + vec3(.012, .01, .02), edge*.92);
+        float body = s.a*floor_, th = mix(.2, .66, k*k), a = smoothstep(th, th + .05, body)*min(1., tint.a*1.3), edge = 1. - smoothstep(th + .1, th + .16, body), lit = smoothstep(.40, .44, s.r + .25*s.b); vec3 c = tint.rgb*mix(vec3(.62, .6, .78), vec3(1.75, 1.68, 1.55), lit) + mix(.008, .025, lit), h = vec3(0.);
+        c = mix(c, hot.rgb*1.2 + .015, smoothstep(.46, .5, s.g*(1. - k*.5))*min(1., hot.a)*.9); c = mix(c, tint.rgb*.1 + vec3(.012, .01, .02), edge*.92);
         if (book == 4) c = mix(tint.rgb*mix(vec3(.5, .62, .7), vec3(1.05), lit), tint.rgb*.12, edge*.92);
-        c = min(c, vec3(1.05)); if (a < .01) discard; gl_FragColor = vec4(c*a + h, a);
+        c /= max(1., max(c.r, max(c.g, c.b))/1.05); if (a < .01) discard; gl_FragColor = vec4(c*a + h, a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, toneMapped: false });
@@ -177,7 +177,7 @@ export class Vfx {
   /** A low wall of dust rolling out from a point. */
   dust(at: V3, r: number, color = '#5c544c', n = 7, heat?: string) {
     if (at.y < .6) this.struck?.(at, r);
-    if (this.surface === 'water') { this.smoke('splash', v3(at.x, .34 * r, at.z), { size: r * 1.5, grow: 1.35, life: .62, color: '#bfe6df', alpha: .8 }); this.sparks(at.clone().setY(.08), { n: Math.round(8 + r * 22), color: '#d8fff6', power: .9, speed: 2 + r * 2.4, up: 1.1, life: .6, fall: 13, drag: .7, size: .03, from: r * .4, stretch: .5 }); return; }
+    if (this.surface === 'water') { this.smoke('splash', v3(at.x, .34 * r, at.z), { size: r * 1.2, grow: 1.35, life: .5, color: '#4f9a94', alpha: .7 }); this.sparks(at.clone().setY(.08), { n: Math.round(8 + r * 22), color: '#d8fff6', power: .9, speed: 2 + r * 2.4, up: 1.1, life: .6, fall: 13, drag: .7, size: .03, from: r * .4, stretch: .5 }); return; }
     if (this.surface === 'marble') color = '#cdb39c';
     if (this.surface === 'snow') { color = '#d3e2f3'; this.sparks(at.clone().setY(.1), { n: Math.round(6 + r * 26), color: '#e6f2ff', power: .9, speed: 1.5 + r * 2, up: .9, life: 1.3, fall: 2.4, drag: 2, size: .028, from: r * .6, stretch: .15 }); }
     if (this.surface === 'grass') { color = '#c79a4a'; n = Math.ceil(n * .6); this.sparks(at.clone().setY(.15), { n: Math.round(6 + r * 26), color: '#f3bd4c', power: .85, speed: 1.6 + r * 2, up: .8, life: 1.5, fall: 1.6, drag: 2.2, size: .034, from: r * .6, stretch: .35 }); }
