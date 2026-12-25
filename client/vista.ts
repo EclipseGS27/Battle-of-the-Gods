@@ -16,6 +16,7 @@ export abstract class Vista implements Arena {
   touch(x: number, z: number, r: number, power: number) { this.trace.push(x, z, r, power); }
   tick(dt: number) { const u = this.air.u; this.t += dt; const k = 1 - Math.exp(-dt * (this.wantDark ? 9 : 2.2)); (u.mood.value as THREE.Color).lerp(this.want, this.dark < .05 ? 1 : k); this.dark += (this.wantDark * .86 - this.dark) * k; this.flare = Math.max(0, this.flare - dt * 3); u.t.value = this.t; u.dark.value = this.dark; u.flare.value = this.flare; this.lamp.intensity = 3 - 1.4 * this.dark; this.hemi.intensity = 2 - this.dark; this.lamps.tick(dt); }
   before(gl: THREE.WebGLRenderer, dt: number) { this.trace.tick(gl, dt); if (!this.mirror) return; const s = gl.getDrawingBufferSize(new THREE.Vector2()).multiplyScalar(this.glassy).floor(); if (s.x !== this.wide) { this.wide = s.x; this.mirror.getRenderTarget().setSize(Math.max(64, s.x), Math.max(64, s.y)); } }
+  focus(x: number, z: number) { (this.air.u.focus.value as THREE.Vector3).set(x, 0, z); }
   thrift(k: number) { this.glassy = [.55, .45, .33, .25][k]; }
   dispose() { this.trace.dispose(); this.mirror?.dispose(); }
   /** A round floor at height 0 that shows the world upside down. The fragment shader gets tDiffuse at at.xy/at.w, the place w, the trace and the shadows. */

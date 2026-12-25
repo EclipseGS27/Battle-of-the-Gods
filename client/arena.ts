@@ -13,6 +13,8 @@ export interface Arena {
   /** Something pressed on the ground here: water rings, grass bends. */
   /** For a slow machine, 0 to 3. */
   thrift?(k: number): void;
+  /** Where the fight is: the light gathers there. */
+  focus?(x: number, z: number): void;
   touch?(x: number, z: number, r: number, power: number): void;
   /** Once before every picture. */
   before?(gl: THREE.WebGLRenderer, dt: number): void; dispose?(): void;

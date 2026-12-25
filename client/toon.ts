@@ -10,16 +10,16 @@ export const heading = (round: number, up = 0) => { const a = round * PI / 180, 
 /** A place on the ground: degrees round, and how far. */
 export const spot = (round: number, far: number, y = 0) => heading(round).multiplyScalar(far).setY(y);
 
-export interface Paint { sun: THREE.Vector3; /** Colours: the light, the shadow, the haze away from the sun and towards it. */ light: string; shade: string; haze: string; glare: string; /** Where the haze starts and where it has swallowed everything. */ near: number; far: number }
+export interface Paint { sun: THREE.Vector3; /** Colours: the light, the shadow, the haze away from the sun and towards it. */ light: string; shade: string; haze: string; glare: string; /** Where the haze starts and where it has swallowed everything. */ near: number; far: number; /** What the world is multiplied by away from the fight, so that the fighters are the brightest thing in the picture. */ night: [number, number, number] }
 /** Everything the materials of one stage share, so that a Wrath darkens all of it at once. */
 export class Air {
   u: Record<string, THREE.IUniform>;
-  constructor(readonly p: Paint) { const c = (x: string) => ({ value: new THREE.Color(x) }); this.u = { t: { value: 0 }, dark: { value: 0 }, flare: { value: 0 }, mood: c('#38507a'), sun: { value: p.sun }, light: c(p.light), shade: c(p.shade), haze: c(p.haze), glare: c(p.glare), reach: { value: new THREE.Vector2(p.near, p.far) }, grain: { value: noise() } }; }
+  constructor(readonly p: Paint) { const c = (x: string) => ({ value: new THREE.Color(x) }); this.u = { t: { value: 0 }, dark: { value: 0 }, flare: { value: 0 }, mood: c('#38507a'), sun: { value: p.sun }, light: c(p.light), shade: c(p.shade), haze: c(p.haze), glare: c(p.glare), reach: { value: new THREE.Vector2(p.near, p.far) }, focus: { value: new THREE.Vector3() }, night: { value: new THREE.Vector3(...p.night) }, grain: { value: noise() } }; }
 }
 /** Haze, and what a Wrath does to the colours of the world. Shared by every shader of these stages. */
-export const AIR = `uniform float t, dark, flare; uniform vec3 mood, sun, light, shade, haze, glare; uniform vec2 reach; uniform sampler2D grain;
+export const AIR = `uniform float t, dark, flare; uniform vec3 mood, sun, light, shade, haze, glare; uniform vec2 reach; uniform sampler2D grain; uniform vec3 focus, night;
   vec3 hazeAt(vec3 d){ float q = max(0., dot(normalize(d.xz), normalize(sun.xz))); return mix(haze, glare, pow(q, 5.)*.85); }
-  vec3 air(vec3 c, vec3 w){ vec3 d = w - cameraPosition; float l = length(d), k = smoothstep(reach.x, reach.y, l)*(1. - .55*smoothstep(0., 34., w.y)); return mix(c, hazeAt(d), k*.86); }
+  vec3 air(vec3 c, vec3 w){ vec3 d = w - cameraPosition; float l = length(d), k = smoothstep(reach.x, reach.y, l)*(1. - .55*smoothstep(0., 34., w.y)); return mix(c, hazeAt(d), k*.86)*mix(vec3(1.1, 1.06, .98), night, smoothstep(2.5, 14., length(w.xz - focus.xz))); } /* a pool of light where the fight is, dusk round it */
   vec3 omen(vec3 c){ float l = dot(c, vec3(.3, .59, .11)); vec3 m = mood/max(.12, max(mood.r, max(mood.g, mood.b))); return mix(c, m*(l*l*.75 + l*.12) + m*.012, dark) + mood*flare*(.12 + l*.5); }`;
 const END = `
   #include <tonemapping_fragment>
@@ -129,7 +129,7 @@ export function sky(air: Air, o: { clouds: string; up: string; mid: string; low:
         #ifdef MOON
           { vec3 s1 = normalize(cross(vec3(0., 1., 0.), sun)), s3 = cross(sun, s1); vec2 m = vec2(dot(n, s1), dot(n, s3))/sqrt(1. - size*size); float seas = texture2D(grain, m*.17 + .23).r, pit = texture2D(grain, m*.32 + .61).g; face *= mix(1., .74, smoothstep(.5, .53, seas)); face *= mix(1., .86, smoothstep(.17, .14, pit)); face *= mix(1., .7, smoothstep(.55, .6, dot(m, vec2(.35, -.6)) + .35*dot(m, m))); }
         #endif
-        k = mix(k, face, on);
+        k = mix(k*night, face, on);
         #ifdef MOON
           k += light*(pow(q, 90.)*.12 + pow(q, 12.)*.05)*(1. - on)*(1. - dark);
         #else
@@ -145,7 +145,7 @@ export function sky(air: Air, o: { clouds: string; up: string; mid: string; low:
         #endif
 
         vec3 cl = mix(c0, c1, smoothstep(.3, .36, s.r)); cl = mix(cl, c2, smoothstep(.56, .62, s.r)); cl = mix(cl, c2*1.12, smoothstep(.8, .85, s.r)); float edge = smoothstep(.95, .6, s.g); cl += light*pow(q, 10.)*(.12 + .55*edge); cl = mix(cl, hazeAt(d), (1. - smoothstep(0., .26, h))*.62*(1. - .6*s.b)); 
-        k = mix(k, cl, a*(.55 + .45*min(1., s.b + .5))); k = mix(k, disc*.92, on2*.85); if (size2 < 1.5) k += light*pow(max(0., dot(n, sun2)), 500.)*.3*(1. - dark); k = mix(k, hazeAt(d), smoothstep(.05, 0., n.y)*.9); k = omen(k);
+        k = mix(k, cl*night*1.15, a*(.55 + .45*min(1., s.b + .5))); k = mix(k, disc*.92, on2*.85); if (size2 < 1.5) k += light*pow(max(0., dot(n, sun2)), 500.)*.3*(1. - dark); k = mix(k, hazeAt(d)*night, smoothstep(.05, 0., n.y)*.9); k = omen(k);
         #ifdef LIE
           { float d0 = acos(clamp(dot(n, sun), -1., 1.))/acos(size), a = atan(n.y - sun.y, dot(n.xz, vec2(-sun.z, sun.x))), ray = texture2D(grain, vec2(a*.9, t*.02)).b; k = mix(k, vec3(0.), dark*smoothstep(1.32, 1.28, d0)); k += (mood + .15)*dark*(2.6*smoothstep(1.27, 1.31, d0)*smoothstep(1.5, 1.32, d0) + 1.1*smoothstep(1.27, 1.31, d0)*exp(-(d0 - 1.3)*(1.1 + 3.*ray))); }
         #endif

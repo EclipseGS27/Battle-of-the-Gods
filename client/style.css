@@ -128,3 +128,7 @@ kbd, .caps dt { font: 700 17px/1 var(--text); color: #0a0b12; background: linear
 /* The menu is alive: the skies drift and the gods breathe, each at its own pace. */
 .door .sky { inset: -3%; animation: drift 26s ease-in-out infinite alternate; } .door:nth-child(even) .sky { animation-direction: alternate-reverse; } @keyframes drift { from { transform: translateX(-2.2%); } to { transform: translateX(2.2%); } } .door .hero { transform-origin: 50% 100%; animation: breathe 3.4s ease-in-out infinite alternate; } .door .h1 { animation-duration: 4.3s; animation-delay: -1.7s; } .door .h2 { animation-duration: 3.8s; animation-delay: -2.6s; } @keyframes breathe { from { transform: scale(1, 1); } to { transform: scale(1.006, 1.016); } }
 @media (prefers-reduced-motion: reduce) { .door .sky, .door .hero, .danger.on { animation: none; } .wipe.on i { animation-name: said; } }
+
+/* Big words are cast in gold with a dark edge, and stand clear of the fight. */
+.shout { color: #ffd76a; -webkit-text-stroke: .055em #1a0a08; paint-order: stroke fill; text-shadow: 0 .045em 0 #7a1420, 0 .075em 0 #1a0a08, 0 .1em .16em #000a; } .shout > span { background: linear-gradient(#fff6cf 18%, #ffd15a 48%, #c9791f 82%); -webkit-background-clip: text; } .two .shout { place-content: start center; padding-top: 19vh; } .two .shout.ko { place-content: start; padding: 17vh 0 0 7vw; font-size: clamp(90px, 17vw, 300px); }
+.two .omen { font-size: clamp(44px, 7.4vw, 124px); }

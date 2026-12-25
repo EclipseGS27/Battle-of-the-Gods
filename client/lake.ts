@@ -6,7 +6,7 @@ const SUN: [number, number] = [278, 13], HAND = { round: 300, far: 54, size: .84
 export class Lake extends Vista {
   surface: Surface = 'water';
   constructor() {
-    super({ sun: heading(...SUN), light: '#ffe9b8', shade: '#38606a', haze: '#5f9a98', glare: '#e2e2b4', near: 34, far: 190 }, new Trace(256, .985, .9), { sunRound: SUN[0], lampLow: .25, ground: '#0b3a3e' });
+    super({ sun: heading(...SUN), light: '#ffe9b8', shade: '#38606a', haze: '#5f9a98', glare: '#8fb09a', near: 34, far: 190, night: [.24, .37, .46] }, new Trace(256, .985, .9), { sunRound: SUN[0], lampLow: .25, ground: '#0b3a3e' });
     const air = this.air, g = this.group, line = ink(air, { color: '#071318' }), thin = ink(air, { color: '#0b1c22', width: .0014 }), d = dice(9);
     g.add(sky(air, { clouds: 'sky-lake', up: '#0f2f40', mid: '#38737a', low: '#a3bb9c', cloud: ['#4d8188', '#9fbfae', '#f4ecc6'], disc: '#fffbe0', size: 3.1 }));
     // the valley: low hills under the sun, cliffs behind you

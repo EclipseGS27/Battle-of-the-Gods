@@ -10,7 +10,7 @@ const PRESSED = `float pressed(vec2 p){ float r = length(p), a = atan(p.y, p.x),
 export class Field extends Vista {
   surface: Surface = 'grass'; private blades: { g: THREE.InstancedBufferGeometry; n: number }[] = []; private full = 0;
   constructor() {
-    super({ sun: heading(...SUN), light: '#ffe2a0', shade: '#5f4436', haze: '#b98a4a', glare: '#ffdf8e', near: 40, far: 210 }, new Trace(256, .93, .988), { sunRound: SUN[0], lampLow: 1.1, ground: '#6b4312' });
+    super({ sun: heading(...SUN), light: '#ffe2a0', shade: '#5f4436', haze: '#b98a4a', glare: '#ffdf8e', near: 40, far: 210, night: [.3, .27, .36] }, new Trace(256, .93, .988), { sunRound: SUN[0], lampLow: 1.1, ground: '#6b4312' });
     const air = this.air, g = this.group, line = ink(air, { color: '#140a06' }), thin = ink(air, { color: '#1c0f08', width: .0014 }), d = dice(23);
     g.add(sky(air, { clouds: 'sky-field', up: '#2e2119', mid: '#7d5a30', low: '#e8b75e', cloud: ['#5d4229', '#a87a3e', '#f6d38c'], disc: '#fffbe6', size: 2.7, twin: 17 }));
     // ground, and hills behind it

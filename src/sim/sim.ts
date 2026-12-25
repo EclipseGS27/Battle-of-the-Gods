@@ -43,7 +43,7 @@ export class Fight {
   }
   rnd() { this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0; return this.seed / 4294967296; }
   private say(k: 'dodge' | 'jump' | 'land' | 'blink' | 'chase' | 'burst' | 'rebirth' | 'charged' | 'empty' | 'wall' | 'rule' | 'letter' | 'spoken' | 'feint' | 'bounce' | 'slam', f: Fighter) { this.ev.push({ k, i: f.i, x: f.x, y: f.y, z: f.z }); }
-  private place(f: Fighter) { const s = SPOT[f.i]; Object.assign(f, { x: s[0], y: 0, z: s[1], vx: 0, vy: 0, vz: 0, fx: -s[0] / 6 || 0, fz: -s[1] / 6 || 0, act: 'idle', t: 0, stop: 0, stun: 0, leash: 0, combo: 0, spent: 0, late: 0, drag: 0, breaker: R.breaker, grip: -1, jumps: GODS[f.god].jumps, airs: 0, slow: 0, ...CALM, past: [] }); }
+  private place(f: Fighter) { const s = SPOT[f.i], k = this.mode === 'war' ? 1 : .5; /* two alone begin near each other */ Object.assign(f, { x: s[0] * k, y: 0, z: s[1] * k, vx: 0, vy: 0, vz: 0, fx: -s[0] / 6 || 0, fz: -s[1] / 6 || 0, act: 'idle', t: 0, stop: 0, stun: 0, leash: 0, combo: 0, spent: 0, late: 0, drag: 0, breaker: R.breaker, grip: -1, jumps: GODS[f.god].jumps, airs: 0, slow: 0, ...CALM, past: [] }); }
   private rule(r: Rule, f: Fighter, v = f, n = 0) { this.ev.push({ k: 'law', r, i: f.i, v: v.i, n, x: v.x, y: v.y, z: v.z }); }
   /** Is he standing in his own water? */
   wet(f: Fighter) { return f.god === 'Poseidon' && f.y < 1.2 && this.ents.some((e) => (e.k === 'pool' || e.k === 'sea') && e.o === f.i && len(e.x - f.x, e.z - f.z) < e.r); }
