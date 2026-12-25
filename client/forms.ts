@@ -1,8 +1,8 @@
-// Things the six gods call up, built from numbers: beasts, soldiers, doors, a coffin, a pair of scales, a mountain. No model files.
+// Things the six gods call up, built from numbers: beasts, doors, a coffin, a pair of scales, a mountain. Only Mars's soldier is a model file.
 // Everything is a few lofts (rings drawn along a line) in one of two paints: solid, inked like the gods themselves, or spirit, made of light, water or fire.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { noise } from './vfx';
+import { noise } from './vfx'; import { blobs, loader } from './gltf';
 const { sin, cos, PI, max, abs } = Math, lerp = (a: number, b: number, k: number) => a + (b - a) * k, clock = { value: 0 }; export const formsTick = (dt: number) => { clock.value += dt; };
 type G = THREE.BufferGeometry; type Pt = [x: number, y: number, z: number, rx: number, ry?: number];
 
@@ -26,10 +26,10 @@ const box = (w: number, h: number, d: number, x: number, y: number, z: number, s
 export const at = (g: G, x: number, y: number, z: number, s: [number, number, number] = [0, 0, 0]) => tag(g.translate(x, y, z), s);
 
 // ---------------------------------------------------------------- paint
-export interface Paint { /** lit, dark, edge light */ c: string; d: string; e: string; kind?: 'solid' | 'ghost' | 'fire' | 'water'; /** Glowing veins, this strong. */ vein?: number; veinColor?: string; /** Stripes of the edge colour, this many a unit of height. */ band?: number; ink?: number; alpha?: number }
+export interface Paint { /** lit, dark, edge light */ c: string; d: string; e: string; kind?: 'solid' | 'ghost' | 'fire' | 'water'; /** Glowing veins, this strong. */ vein?: number; veinColor?: string; /** Stripes of the edge colour, this many a unit of height. */ band?: number; ink?: number; alpha?: number; /** Painted with a picture. */ map?: () => THREE.Texture }
 export interface Form { o: THREE.Group; u: Record<'run' | 'jaw' | 'gone' | 'heat' | 'amp' | 'vein', { value: number }>; mesh: THREE.Mesh }
-const VERT = `attribute vec3 swing; uniform float run, jaw, amp, grow; varying vec3 P, W, N; varying float seen;
-  void main(){ vec3 p = position, n = normal; if (swing.z > .5) { float a = swing.z > 8.5 ? jaw : sin(run + swing.z*6.2832)*amp*(.6 + .4*step(swing.y, 0.)); float low = swing.z > 8.5 ? 1. : smoothstep(0., .25, swing.x - p.y); a *= low; vec2 q = vec2(p.y - swing.x, p.z - swing.y); float c = cos(a), s = sin(a); p.y = swing.x + q.x*c - q.y*s; p.z = swing.y + q.x*s + q.y*c; n = vec3(n.x, n.y*c - n.z*s, n.y*s + n.z*c); }
+const VERT = `attribute vec3 swing; varying vec2 at; uniform float run, jaw, amp, grow; varying vec3 P, W, N; varying float seen;
+  void main(){ at = uv; vec3 p = position, n = normal; if (swing.z > .5) { float a = swing.z > 8.5 ? jaw : sin(run + swing.z*6.2832)*amp*(.6 + .4*step(swing.y, 0.)); float low = swing.z > 8.5 ? min(1., 10. - swing.z) : smoothstep(0., .25, swing.x - p.y); a *= low; vec2 q = vec2(p.y - swing.x, p.z - swing.y); float c = cos(a), s = sin(a); p.y = swing.x + q.x*c - q.y*s; p.z = swing.y + q.x*s + q.y*c; n = vec3(n.x, n.y*c - n.z*s, n.y*s + n.z*c); }
     p.y += amp*.09*sin(run*1. - p.z*1.9); P = position; p += n*grow;
     #ifdef USE_INSTANCING
       vec4 w = modelMatrix*instanceMatrix*vec4(p, 1.); N = normalize(mat3(modelMatrix)*mat3(instanceMatrix)*n);
@@ -45,6 +45,11 @@ const SOLID = HEAD + `void main(){ vec4 g = tri(P*.22), g2 = tri(P*.7); float n 
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
+/** The dead of Rome: their own colours, inked like the gods, lit red from behind, and nothing below the shins but smoke. */
+const DEAD = `uniform sampler2D map; varying vec2 at; ` + HEAD + `void main(){ vec4 g = tri(P*.35 + vec3(0., -t*.1, 0.)); float n = g.r*.6 + g.b*.4; bite(n); if (P.y < .3*n + .02) discard; vec3 V = normalize(cameraPosition - W), M = normalize(N), b = texture2D(map, at).rgb; float day = smoothstep(.02, .07, dot(M, normalize(vec3(.45, .8, .35)))), rim = pow(1. - max(0., dot(M, V)), 2.4);
+  b = mix(vec3(dot(b, vec3(.3, .59, .11))), b, 1.15); vec3 k = pow(b, vec3(.82))*mix(vec3(.5, .36, .44), vec3(1.5, 1.38, 1.3), day) + c*smoothstep(.42, .5, rim)*.75; k = mix(c*1.1, k, smoothstep(.0, .22, P.y - .3*n - .02)); k += e*smoothstep(.12, 0., n - (gone*1.15 - .1))*step(.001, gone)*2.; k *= 1. + heat; gl_FragColor = vec4(k*alpha, 1.);
+  #include <colorspace_fragment>
+}`;
 const SPIRIT = (kind: string) => HEAD + `void main(){ vec3 V = normalize(cameraPosition - W), M = normalize(N); float f = 1. - max(0., dot(M, V)), rim = pow(f, 2.2); vec4 g = tri(P*.35 + vec3(0., ${kind === 'ghost' ? '-t*.12' : kind === 'fire' ? '-t*.9' : '-t*.5'}, ${kind === 'ghost' ? '0.' : '-t*.7'})), g2 = tri(P*.9 - vec3(0., t*${kind === 'ghost' ? '.2' : '1.3'}, t*.3)); float n = g.r*.6 + g2.r*.4; bite(n); float day = step(.1, dot(M, normalize(vec3(.45, .8, .35))) + (n - .5)*.5); vec3 k; float a;
   ${kind === 'ghost' ? 'float foot = smoothstep(-.02, .75, P.y + (n - .5)*.5); k = mix(d, c*.5, day) + c*rim*1.5 + e*smoothstep(.62, .7, f)*1.3 + e*smoothstep(.1, .0, abs(g2.b - .55))*.12; a = (.42 + .5*rim)*foot; k *= foot;'
   : kind === 'fire' ? 'float h = n + .35*day - .25*rim; k = mix(d*.25, d, smoothstep(.3, .42, h)); k = mix(k, c, smoothstep(.62, .72, h)); k = mix(k, e*1.5, smoothstep(.055, .0, abs(g2.r - .5))*smoothstep(.35, .6, g.r)*.9); k += e*smoothstep(.7, .86, f)*1.1 + c*rim*.8; a = .92;'
@@ -53,9 +58,9 @@ const SPIRIT = (kind: string) => HEAD + `void main(){ vec3 V = normalize(cameraP
   #include <colorspace_fragment>
 }`;
 export function paint(g: G, o: Paint, count = 0): Form {
-  const kind = o.kind ?? 'solid', u = { t: clock, run: { value: 0 }, jaw: { value: 0 }, amp: { value: 0 }, gone: { value: 0 }, heat: { value: 0 }, grow: { value: 0 }, alpha: { value: o.alpha ?? 1 }, vein: { value: o.vein ?? 0 }, band: { value: o.band ?? 0 }, c: { value: new THREE.Color(o.c) }, d: { value: new THREE.Color(o.d) }, e: { value: new THREE.Color(o.e) }, vc: { value: new THREE.Color(o.veinColor ?? o.e) }, grain: { value: noise() } };
-  const m = kind === 'solid' ? new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: SOLID }) : new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: SPIRIT(kind), transparent: true, depthWrite: kind !== 'ghost' || !count, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, toneMapped: false });
-  const ink = new THREE.ShaderMaterial({ uniforms: { ...u, grow: { value: o.ink ?? .03 } }, side: THREE.BackSide, vertexShader: VERT, fragmentShader: HEAD + `void main(){ vec4 g = tri(P*${kind === 'solid' ? '.22' : '.35'}), g2 = tri(P*${kind === 'solid' ? '.7' : '.9'}); bite(${kind === 'solid' ? 'g.r*.7 + g2.r*.3' : 'g.r*.6 + g2.r*.4'} - .02); gl_FragColor = vec4(${kind === 'solid' ? 'vec3(.008, .007, .01)' : 'd*.35'}, 1.);\n#include <colorspace_fragment>\n}` });
+  const kind = o.kind ?? 'solid', u = { t: clock, run: { value: 0 }, jaw: { value: 0 }, amp: { value: 0 }, gone: { value: 0 }, heat: { value: 0 }, grow: { value: 0 }, alpha: { value: o.alpha ?? 1 }, vein: { value: o.vein ?? 0 }, band: { value: o.band ?? 0 }, c: { value: new THREE.Color(o.c) }, d: { value: new THREE.Color(o.d) }, e: { value: new THREE.Color(o.e) }, vc: { value: new THREE.Color(o.veinColor ?? o.e) }, grain: { value: noise() }, map: { value: o.map?.() ?? null } };
+  const m = o.map ? new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: DEAD, side: THREE.DoubleSide, toneMapped: false }) : kind === 'solid' ? new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: SOLID }) : new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: SPIRIT(kind), transparent: true, depthWrite: kind !== 'ghost' || !count, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, toneMapped: false });
+  const ink = new THREE.ShaderMaterial({ uniforms: { ...u, grow: { value: o.ink ?? .03 } }, side: THREE.BackSide, vertexShader: VERT, fragmentShader: HEAD + `void main(){ ${o.map ? 'vec4 s = tri(P*.35 + vec3(0., -t*.1, 0.)); if (P.y < .3*(s.r*.6 + s.b*.4) + .06) discard;' : ''} vec4 g = tri(P*${kind === 'solid' ? '.22' : '.35'}), g2 = tri(P*${kind === 'solid' ? '.7' : '.9'}); bite(${kind === 'solid' ? 'g.r*.7 + g2.r*.3' : 'g.r*.6 + g2.r*.4'} - .02); gl_FragColor = vec4(${kind === 'solid' ? 'vec3(.008, .007, .01)' : 'd*.35'}, 1.);\n#include <colorspace_fragment>\n}` });
   const group = new THREE.Group(), mesh = count ? new THREE.InstancedMesh(g, m, count) : new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = kind === 'solid' ? 0 : 5; if (kind === 'solid') mesh.castShadow = false; group.add(mesh);
   if (o.ink !== 0) { const i = count ? new THREE.InstancedMesh(g, ink, count) : new THREE.Mesh(g, ink); if (count) (i as THREE.InstancedMesh).instanceMatrix = (mesh as THREE.InstancedMesh).instanceMatrix; i.frustumCulled = false; group.add(i); }
   return { o: group, u, mesh };
@@ -81,10 +86,10 @@ export function jaw(len: number, wide: number, teeth: number, mane = 0): G { con
   for (let i = 0; i < mane; i++) { const a = (i / (mane - 1) - .5) * PI * 1.25, r = i % 2; parts.push(spike(sin(a) * w * 1.0, -.1 - r * .5, cos(a) * w * .55, w * .26, w * (1.1 + .3 * sin(i * 4)), [sin(a) * 1.3, -.1 - r * .4, cos(a)])); } return weld(parts); }
 
 // ---------------------------------------------------------------- men and things
-/** One dead legionary: crest, cloak, tall shield, and a spear that comes down with jaw. */
-export function legionary(): G { const S: [number, number, number] = [1.42, 0, 9]; return weld([loft([[0, .75, 0, .2, .15], [0, 1.05, 0, .19, .14], [0, 1.4, .02, .27, .17], [0, 1.52, 0, .14, .11], [0, 1.58, 0, .08]], 9), at(new THREE.SphereGeometry(.15, 9, 7), 0, 1.72, .01), loft([[0, 1.63, -.13, .17, .05], [0, 1.58, -.2, .16, .03]], 7), ...[...Array(9)].map((_, i) => { const a = -.5 + i / 8 * 2.9; return spike(0, 1.72 + cos(a) * .14, .01 - sin(a) * .14, .045, .2, [0, cos(a), -sin(a)]); }),
-  loft([[0, .82, 0, .23, .17], [0, .5, .01, .27, .2]], 9), ...[-1, 1].flatMap((m) => [loft([[m * .11, .6, 0, .09], [m * .13, .3, .03 * m, .07], [m * .13, .05, 0, .06], [m * .13, 0, .08, .07, .04]], 6), loft([[m * .28, 1.4, 0, .1], [m * .33, 1.2, .1, .07], [m * .28, 1.12, .3, .06]], 6)]), loft([[0, 1.42, -.16, .24, .05], [0, 1, -.3, .3, .05], [0, .45, -.42, .36, .05], [0, .25, -.5, .3, .02]], 8),
-  loft([[-.26, .42, .34, .2, .035], [-.26, .5, .37, .26, .04], [-.26, .9, .4, .28, .045], [-.26, 1.3, .37, .26, .04], [-.26, 1.38, .34, .2, .035]], 10), at(new THREE.SphereGeometry(.075, 7, 5), -.26, .9, .45), loft([[.3, .1, .3, .018], [.3, 2.35, .3, .018]], 5, S), spike(.3, 2.3, .3, .05, .32, [0, 1, 0], S)]); }
+/** One dead legionary, made by tools/sculpt/legionary.py: shield up, and a spear arm that comes down with jaw. Asked for with Mars himself (body.ts), so it is there when he is. */
+let soldier: { g: G; map: THREE.Texture } | null = null, coming: Promise<void> | null = null;
+export const legion = () => coming ??= blobs.then(() => loader.loadAsync('./models/Legionary.glb')).then((x) => x.scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const g = m.geometry; g.setAttribute('swing', g.attributes._swing); soldier = { g, map: (m.material as THREE.MeshStandardMaterial).map! }; }));
+export const legionary = (): G => soldier!.g, uniform = () => soldier!.map;
 export function spear(len = 2.2, r = .02): G { return weld([loft([[0, 0, -len / 2, r * .7], [0, 0, len * .38, r]], 6), loft([[0, 0, len * .3, r * 1.9], [0, 0, len * .36, r * 1.9]], 7), loft([[0, 0, len * .36, r], [0, 0, len * .42, r * 4.2, r * 1.1], [0, 0, len * .5, r * 2.8, r * .8], [0, 0, len * .62, r * .1]], 6)]); }
 /** Janus's door: steps, two pilasters, a gable, and a face looking each way at the top. The leaves are apart, so they can open. */
 export function doorFrame(): G { return weld([box(2.5, .16, .8, 0, .08, 0), box(2.2, .14, .62, 0, .23, 0), ...[-1, 1].flatMap((m) => [box(.3, 2.5, .36, m * .88, 1.55, 0), box(.42, .16, .46, m * .88, .38, 0), box(.42, .18, .46, m * .88, 2.8, 0), box(.08, 2.1, .42, m * .88, 1.55, 0), spike(m * 1.12, 3.02, 0, .09, .4, [m * .3, 1, 0])]), box(2.3, .2, .5, 0, 2.98, 0), loft([[-1.2, 3.1, 0, .03, .2], [0, 3.55, 0, .3, .22], [1.2, 3.1, 0, .03, .2]], 4), at(new THREE.TorusGeometry(.32, .07, 6, 14), 0, 3.42, 0), ...[-1, 1].flatMap((m) => [at(new THREE.SphereGeometry(.2, 9, 7).scale(.8, 1, .9), 0, 3.42, m * .14), spike(0, 3.4, m * .3, .05, .12, [0, -.2, m])])]); }

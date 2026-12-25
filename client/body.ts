@@ -3,7 +3,7 @@
 // while the world runs at sixty: held poses read stronger than smooth ones.
 import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { blobs, loader } from './gltf';
+import { blobs, loader } from './gltf'; import { legion } from './forms';
 import { noise } from './vfx';
 import { HANDS, pose, type P } from './poses'; import { Fight } from '../src/sim/sim'; import type { GodId } from '../src/sim/data';
 import { dots, hide, Skin as Spots, skinned, type Hide } from './hull'; import { frame, sample, motion, type Worn } from './motion'; import { Settle, type Item } from './settle'; import { fits } from './fits';
@@ -24,7 +24,7 @@ const ready = new Map<string, Promise<Asset>>();
 export function load(name: string, idleSpeed = 4): Promise<Asset> {
   let p = ready.get(name); if (p) return p;
   const body = blobs.then(() => loader.loadAsync(`./models/${name}.glb`)), arms = blobs.then(() => Promise.all((HELD[name] ?? []).map((spec) => loader.loadAsync(`./models/${spec.file}.glb`).then((g) => { let mesh!: THREE.Mesh; g.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) mesh = o as THREE.Mesh; }); if (spec.wheel) mesh.geometry.translate(0, -.2433, 0); if (!spec.turn) { const p = mesh.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const k = Math.min(1, Math.max(0, (Math.abs(p.getY(i)) - .07) / .12)), w = .62 + .38 * k * k * (3 - 2 * k); p.setX(i, p.getX(i) * w); p.setZ(i, p.getZ(i) * w); } /* slimmer where the hand closes round it */ } return { spec, mesh }; }))));
-  p = Promise.all([body, arms, motion, fits]).then(([g, held]) => {
+  p = Promise.all([body, arms, motion, fits, name === 'Mars' ? legion() : null]).then(([g, held]) => {
     const r = clone(g.scene), idle = g.animations.find((c) => c.name === 'Idle'), rest = new Map<string, THREE.Quaternion>(), at = new Map<string, THREE.Vector3>(), own = new Map<string, THREE.Quaternion>(); if (idle) { const m = new THREE.AnimationMixer(r); m.clipAction(idle).play(); m.setTime(0); }
     r.updateMatrixWorld(true); r.traverse((o) => { if ((o as THREE.Bone).isBone && o.parent) { rest.set(o.name, o.parent.getWorldQuaternion(new THREE.Quaternion())); at.set(o.name, o.getWorldPosition(new THREE.Vector3())); own.set(o.name, o.getWorldQuaternion(new THREE.Quaternion())); } });
     void idleSpeed; return { name, scene: g.scene, held, clips: g.animations, rest, at, own, hide: hide(g.scene) };
@@ -91,6 +91,8 @@ const DIGITS = ['Thumb', 'Index', 'Mid', 'Ring', 'Pinky'] as const;
 /** A hand's own directions, in the frame its bones were built in: along it, out of the palm, across it to the thumb. */
 interface Palm { d: THREE.Vector3; n: THREE.Vector3; a: THREE.Vector3; fan: number[]; dirs: THREE.Vector3[]; knuckle: THREE.Vector3; r: number }
 const LEGS = ['L', 'R'] as const;
+/** They stand on their toes, knee forward and heel high: a recorded leg turns theirs, but never pulls it straight like a man's. */
+const HOCKS = new Set(['Cthulhu', 'Nyarlathotep']);
 export class Body {
   private grip = new Set<string>(); private palms = new Map<string, Palm>(); private arms: { o: THREE.Object3D; spec: Held; at: THREE.Vector3; q: THREE.Quaternion; p?: Palm; s: string }[] = []; root = new THREE.Group(); private model: THREE.Object3D; private mixer: THREE.AnimationMixer; private idle?: THREE.AnimationAction; private bones = new Map<string, THREE.Object3D>(); private drags: Drag[] = [];
   private base = new Map<THREE.Object3D, THREE.Quaternion>(); private hip?: THREE.Object3D; private hipAt = new THREE.Vector3(); private state = new Map<string, { x: number[]; v: number[] }>(); private owed = 0; private high = 0; private wheel = 0; readonly legs: boolean; private chase = new Map<string, { q: THREE.Quaternion; v: THREE.Vector3 }>(); k = { arms: 0, legs: 0, trunk: 0, aim: 0, two: 0 }; private fa = frame(); private fb = frame(); private worn = false; readonly settle: Settle; /** Settles this very moment once more: for fit.ts. */ again = () => {}; private leg = .45; /** For measuring: leaves things where the pose puts them. */ raw = false;
@@ -206,7 +208,7 @@ export class Body {
     turn('Hip', 0, 'hip', Math.max(t, w.legs) * (this.legs ? 1 : .5)); turn('Waist', 0, 'trunk', t, undefined, 1, .3); turn('Spine01', 0, 'trunk', t, undefined, 1, .65); turn('Spine02', 1, 'trunk', t); turn('NeckTwist01', 1, 'head', t, undefined, 2, .5); turn('Head', 2, 'head', t * .85); if (m?.head && t) { const b = this.bones.get('Head')!, pq = b.parent!.getWorldQuaternion(new THREE.Quaternion()), up = new THREE.Vector3(0, 1, 0).applyQuaternion(base); b.quaternion.premultiply(pq.clone().invert().multiply(q1.setFromAxisAngle(up, m.head * D * t)).multiply(pq)); b.updateMatrixWorld(true); }
     for (const s of LEGS) { const o = s === 'L' ? 3 : 9, d = s === 'L' ? X : X_; const lift = e3.copy(d).applyQuaternion(q1.fromArray(F.q, o * 4)).y, cl = this.bones.get(`${s}_Clavicle`); if (cl && w.arms) { const pq = cl.parent!.getWorldQuaternion(new THREE.Quaternion()), ax = new THREE.Vector3(0, 0, s === 'L' ? 1 : -1).applyQuaternion(this.bones.get('Spine02')!.getWorldQuaternion(new THREE.Quaternion()).multiply(this.a.own.get('Spine02')!.clone().invert())), lf = this.spring(`clav${s}`, 'Upperarm', [Math.max(-4, lift * 24)], dt)[0] * w.arms; cl.quaternion.premultiply(pq.clone().invert().multiply(q1.setFromAxisAngle(ax, lf * D)).multiply(pq)); cl.updateMatrixWorld(true); }
       const end = this.bones.has(`${s}_Hand`) ? `${s}_Hand` : ''; turn(`${s}_Upperarm`, o, 'arm', w.arms, [`${s}_Upperarm>${s}_Forearm`, d]); if (end) { turn(`${s}_Forearm`, o + 1, 'fore', w.arms, [`${s}_Forearm>${end}`, d]); turn(end, o + 2, 'hand', w.arms, [`${s}_Forearm>${end}`, d]); }
-      if (this.legs) { turn(`${s}_Thigh`, o + 3, 'leg', w.legs, [`${s}_Thigh>${s}_Calf`, Y_]); turn(`${s}_Calf`, o + 4, 'leg', w.legs, [`${s}_Calf>${s}_Foot`, Y_]); turn(`${s}_Foot`, o + 5, 'foot', w.legs); } }
+      if (this.legs) { const own = HOCKS.has(this.a.name); turn(`${s}_Thigh`, o + 3, 'leg', w.legs, own ? undefined : [`${s}_Thigh>${s}_Calf`, Y_]); turn(`${s}_Calf`, o + 4, 'leg', w.legs, own ? undefined : [`${s}_Calf>${s}_Foot`, Y_]); turn(`${s}_Foot`, o + 5, 'foot', w.legs); } }
   }
   /** Points the weapon where the pose says, hand first and grip for the rest; the second hand finds the shaft. */
   private hold(p: P, dt: number) {

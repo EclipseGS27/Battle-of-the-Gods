@@ -8,7 +8,9 @@
 | Drawings of the gods in `art/gods/` | Made by the owner of this game with ChatGPT |
 | Portraits of the six gods in `client/public/models` | Cut from the same drawings |
 | Their weapons (`*-weapon.glb`, shield, claw, ring) | Swelled from the outline of those drawings by our own `tools/sculpt/arms.py` |
-| Models of Zeus, Anubis, Poseidon, Mars, Janus and Sekhmet | Shapes made from those drawings with [TripoSG](https://github.com/VAST-AI-Research/TripoSG) (MIT licence), run on our own machine. Fitting, paint, skeleton and Idle by our own code in `tools/sculpt` |
+| Shapes and paint of Poseidon, Sekhmet, Janus and Mars, and the legionary (`Legionary.glb`) | Made with the Meshy API and the owner's own account, from the drawings in `art/gods/`. Skeleton, cape and fitting by our own `tools/sculpt/wear.py` and `tools/sculpt/legionary.py` |
+| `MARS-CAPE-FRONT`, `MARS-CAPE-BACK`, `LEGIONARY-FRONT` in `art/gods/` | Drawn over the owner's Mars drawings with Meshy's picture editor: the cape pinned to the shoulders, the crest cut short, a soldier to match |
+| Models of Zeus and Anubis (and the skeletons the other four took over) | Shapes made from those drawings with [TripoSG](https://github.com/VAST-AI-Research/TripoSG) (MIT licence), run on our own machine. Fitting, paint, skeleton and Idle by our own code in `tools/sculpt` |
 | Drawn effects in `tn/` | [TsubuNova](https://github.com/HarukiExplorer/tsubunova) by HarukiExplorer, MIT licence (`client/public/tn/LICENSE`) |
 | Stone textures in `env/` | [Poly Haven](https://polyhaven.com), CC0 |
 | Sounds in `sfx/` | Recorded, none generated. Epidemic Sound and Freesound CC0. Each file has the same name as in Elder Front, where `tools/sfx.md` lists every source |
@@ -21,7 +23,7 @@
 | Animation | Written by hand in `client/poses.ts` and `client/pantheon.ts` |
 | Recorded motion in `motion.bin` | Meshy, made or taken from its library with the owner's own account (paid plan): 105 library clips, listed by number in `tools/motion/library.json`, and 42 made from a written description. Its `prime` motion model was not used. Who each god was studied from: `docs/ANIMATION.md` |
 | `fits.bin` | Worked out by `tools/fit.mjs` |
-| Mountain, sea monster, doors, scales, legionaries, wolf, lioness, coffin, sun and the other things the six gods call up | Built in code in `client/forms.ts` and `client/miracles.ts`. No files, nothing taken from elsewhere |
+| Mountain, sea monster, doors, scales, wolf, lioness, coffin, sun and the other things the six gods call up | Built in code in `client/forms.ts` and `client/miracles.ts`. No files, nothing taken from elsewhere |
 
 ## Online play
 

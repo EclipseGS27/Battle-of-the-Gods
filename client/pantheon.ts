@@ -1,5 +1,5 @@
 // The six gods, posed by hand. posing.ts explains the words. Every blow winds up the opposite way first, and nobody shares one.
-import type { GodId } from '../src/sim/data'; import { HANDS as H, legs, type P, type Style } from './posing';
+import type { GodId } from '../src/sim/data'; import { gait, HANDS as H, legs, type P, type Style } from './posing';
 const { sin, cos } = Math;
 /** A pose with what is in the right hand aimed: 0 its head straight up, 90 straight ahead, 180 down, -90 behind him. slide: along the shaft. tip: out of the palm. */
 const aim = (up: number, p: P, slide = 0, tip = 0): P => ({ ...p, rw: [62 - (p.ra?.[0] ?? 0) - (p.rf ?? 0) - (p.rh ?? 0) - up + (p.lean ?? 0) + (p.waist?.[0] ?? 0), tip, slide, 0] });
@@ -86,7 +86,8 @@ const poseidon: Style = {
 const MAR: P = aim(74, { lean: 9, twist: -26, head: [-4, 24, 0], ra: [66, 50, 0], rf: 84, la: [40, 6, 30], lf: 100, lft: [.18, 0, .05], rft: [-.16, 0, .07], mv: [0, 0, -.085] });
 const mars: Style = {
   guard: MAR,
-  run: (p) => aim(60, { ...legs(p, { thigh: 32, knee: 44, lean: 12, arm: 10, bob: .03 }), ra: [30 + 8 * sin(p), 30, 0], rf: 76, la: [48 - 6 * sin(p), 6, 14], lf: 74 }),
+  // Rome marches: knees up, boots flat and hard, never a heel behind him to catch the cape.
+  run: (p) => { const st = sin(p - .5), drop = cos(2 * p - 1.1); return aim(40, { ...gait(p, { reach: .31, stand: .4, lift: .1, out: .03, toe: 14, z: .03 }), lean: 18 + 3 * drop, twist: 18 - 5 * st, side: -3 * st, ra: [30, 24, 0], rf: 60, la: [70, 6, 24], lf: 50, lq: H.fist, mv: [0, .015 * st, -.085 - .025 * drop] }); },
   air: aim(120, { plant: 0, lean: 6, ll: [60, 80, 6], rl: [10, 60, 6], ra: [120, 40, 0], rf: 60, la: [60, 10, 10], lf: 70 }),
   dash: aim(90, { plant: 0, lean: 40, waist: [10, 0, 0], head: [-40, 0, 0], ll: [70, 80, 0], rl: [-30, 30, 0], ra: [20, 30, 0], rf: 60, la: [84, 0, 30], lf: 60, sq: 1.05 }),
   block: aim(30, { lean: 18, twist: 34, head: [10, -28, 0], la: [82, -12, 44], lf: 72, ra: [20, 44, 0], rf: 90, mv: [-.02, 0, -.22], lft: [.2, 0, .06], rft: [-.22, 0, .08], sq: .93 }),
@@ -126,7 +127,10 @@ const mars: Style = {
 const JAN: P = aim(168, { lean: -4, twist: 20, side: -4, head: [4, -16, 8], ra: [26, 30, 0], rf: 34, la: [30, 16, 40], lf: 96, lq: H.flat, lft: [-.08, 0, .02], rft: [.12, 0, .04], mv: [0, 0, -.02] }, .06);
 const janus: Style = {
   guard: JAN,
-  run: (p) => aim(120, { ...legs(p, { thigh: 44, knee: 58, lean: 12, arm: 34, bob: .06 }), ra: [-20 + 10 * sin(p), 30, 0], rf: 30, la: [40 - 20 * sin(p), 20, 30], lf: 80, lq: H.flat }),
+  // The man at the door: the key stands beside him like a cane, one hand on it, the other already asking them in.
+  idle: (t) => { const a = t / 220 * 2 * Math.PI, b = sin(a), c = sin(a - 1); return { lean: -3 + 1.5 * b, twist: 16 + 3 * c, side: -5 - 1.5 * b, head: [3 + 2 * c, -14 - 5 * c, 7 + 4 * b], ra: [-12 + b, 30, 0], rf: 4, la: [2 + 4 * c, 30 + 3 * b, 0], lf: 30 - 6 * c, lh: 24 + 8 * c, lq: H.open, lft: [.13, 0, .01], rft: [-.05, 0, .03], ll: [40, 40, 0], rl: [40, 40, 0], mv: [-.01, -.018 - .006 * b, -.012 - .005 * b] }; },
+  // The key goes over his shoulder (as A.B.A carries hers) and he runs under it in long light leaps, the free arm and the coat trailing.
+  run: (p) => { const s = sin(p - .4), up = cos(2 * p - 2.3); return { ...gait(p, { reach: .33, stand: .3, lift: .13, out: -.015, toe: 52, z: -.03 }), lean: 19 - 3 * up, twist: -18 - 6 * s, side: 3 * s, waist: [6, 7 * s, 0], head: [-20 + 3 * up, 14, 0], ra: [46, 26, 10], rf: 124, la: [-46 + 9 * s, 26, 0], lf: 14, lh: -14, lq: H.flat, mv: [0, 0, -.045 + .03 * up] }; },
   air: aim(20, { plant: 0, lean: -4, twist: 20, ll: [70, 100, 0], rl: [-6, 20, 0], ra: [60, 80, 0], rf: 10, la: [40, 80, 0], lf: 20, lq: H.open, head: [4, -10, 10] }),
   dash: aim(150, { plant: 0, lean: 24, twist: 40, waist: [20, 0, 20], ll: [80, 60, 0], rl: [-30, 10, 0], ra: [-60, 40, 0], rf: 0, la: [30, 10, 60], lf: 90, lq: H.flat, head: [-30, -30, 0], sq: 1.1 }),
   block: aim(-60, { lean: -14, twist: 34, side: -8, ra: [84, 0, 30], rf: 50, la: [70, -10, 50], lf: 110, lq: H.flat, head: [16, -28, 10], mv: [-.05, 0, -.1], lft: [-.16, 0, .04], rft: [.16, 0, .04], sq: .97 }, 0, 40),
@@ -166,7 +170,10 @@ const janus: Style = {
 const ANU: P = aim(-4, { lean: -2, twist: -12, head: [10, 10, 0], ra: [22, 40, 0], rf: 58, la: [-34, 6, 0], lf: 62, lft: [.06, 0, 0], rft: [-.06, 0, .02], mv: [0, 0, -.012] });
 const anubis: Style = {
   guard: ANU,
-  run: (p) => aim(80, { ...legs(p, { thigh: 30, knee: 40, lean: 16, arm: 0, bob: .015 }), ra: [10, 26, 0], rf: 40, la: [-36, 8, 0], lf: 60 }),
+  // Nothing moves but the scales: a judge on his feet all day. Only the head goes slowly from one side to the other, weighing.
+  idle: (t) => { const a = t / 260 * 2 * Math.PI, b = sin(a), c = sin(a * 2); return { lean: -3 + b, twist: -10, head: [12 + 2 * c, 10 - 2 * b, 9 * b], ra: [-4, 42, 0], rf: 40, la: [-34, 6, 0], lf: 62, lft: [.05, 0, .0], rft: [-.05, 0, .02], ll: [40, 40, 0], rl: [40, 40, 0], mv: [0, 0, -.012 - .004 * b] }; },
+  // A funeral does not bounce (Slayer's walk): the shoulders and the scales stay level, one hand behind his back, and only the long legs go, one straight in front of the other.
+  run: (p) => { const s = sin(p - .3); return { ...gait(p, { reach: .37, stand: .42, lift: .045, out: -.03, toe: 40, z: -.02 }), lean: 7, twist: -10 - 4 * s, waist: [2, 5 * s, 0], head: [6, 10, 0], ra: [14, 46, 0], rf: 50, la: [-34, 6, 0], lf: 66, mv: [0, 0, -.055 + .006 * cos(2 * p - 2)] }; },
   air: aim(60, { plant: 0, lean: 4, ll: [20, 40, 0], rl: [4, 60, 0], ra: [90, 60, 0], rf: 20, la: [30, 70, 0], lf: 20, lq: H.flat, sq: 1.05 }),
   dash: aim(150, { plant: 0, lean: 30, waist: [16, 0, 0], ll: [20, 40, 0], rl: [-10, 40, 0], ra: [-40, 24, 0], rf: 10, la: [-40, 20, 0], lf: 10, head: [-40, 0, 0], sq: 1.12 }),
   block: aim(-10, { lean: 4, twist: 20, ra: [70, 0, 50], rf: 96, la: [74, -8, 50], lf: 100, lq: H.flat, head: [20, -16, 0], mv: [-.03, 0, -.07], lft: [.1, 0, .03], rft: [-.12, 0, .03], sq: .97 }),

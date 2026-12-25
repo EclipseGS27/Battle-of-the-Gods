@@ -8,10 +8,10 @@ const { min, max, PI } = Math;
 interface Take { flip?: boolean; yaw?: number; aim?: [number[], number[], number[]?]; two?: number; legs?: number; arms?: number; trunk?: number; low?: number }
 type Row = [clip: string, wind: number, blow: number, rest: number, take?: Take];
 type Still = Take & { rest?: number[] };
-interface Kit { /** Stands: swings slowly between two frames. */ idle: [clip: string, from: number, to: number, o?: Still]; /** One stride of two steps. */ run?: [clip: string, from: number, to: number, o?: Still]; block?: [clip: string, from: number, to: number, o?: Still]; moves: Partial<Record<MoveId, Row>> }
+interface Kit { /** Stands and walks by hand (poses.ts, pantheon.ts), not from a recording: how many frames standing takes to come round, how far one stride of two steps goes in heights, and where the weapon points meanwhile. */ own?: { still: number; stride: number; rest?: number[]; carry?: number[] }; /** Stands: swings slowly between two frames. */ idle?: [clip: string, from: number, to: number, o?: Still]; /** One stride of two steps. */ run?: [clip: string, from: number, to: number, o?: Still]; block?: [clip: string, from: number, to: number, o?: Still]; moves: Partial<Record<MoveId, Row>> }
 export const KITS: Record<GodId, Kit> = {
   // The shield leads and the feet drive; the spear comes from behind it.
-  Mars: { idle: ['m_combat_idel', 2, 26, { rest: [-.2, .62, .75], low: .06 }], run: ['m_standard_forward_charge', 0, 19, { rest: [-.2, .4, .9] }], block: ['m_walk_backward_with_sword_shield', 0, 38, { rest: [-.25, .5, .85], low: .1 }], moves: {
+  Mars: { idle: ['m_combat_idel', 2, 26, { rest: [-.2, .62, .75], low: .06 }], run: ['m_standard_forward_charge', 0, 19, { rest: [-.2, .4, .9], legs: 0 }], block: ['m_walk_backward_with_sword_shield', 0, 38, { rest: [-.25, .5, .85], low: .1 }], moves: {
     l1: ['mars_bash', 14, 25, 34, { aim: [[-.3, .9, .3], [-.35, .8, -.3]] }], l2: ['mars_thrust', 7, 17, 28, { aim: [[-.1, .12, 1], [.05, -.02, 1]] }], l3: ['m_shield_push_left', 27, 33, 45, { aim: [[-.4, .4, .8], [-.6, .5, -.4]] }], l4: ['mars_over', 13, 23, 30, { aim: [[0, .3, 1], [0, -.18, 1]] }],
     heavy: ['m_attack', 21, 32, 46, { aim: [[0, .35, 1], [0, -.06, 1]] }], smite: ['m_spartan_kick', 9, 18, 23, { aim: [[-.3, 1, .1], [-.5, .8, -.3]] }], launch: ['m_charged_upward_slash', 17, 31, 40, { flip: true, aim: [[-.4, .3, .9], [-.6, .7, .3]] }],
     a1: ['m_punch_combo', 28, 37, 43, { flip: true, legs: 0, aim: [[-.4, .8, .4], [-.4, .8, -.2]] }], a2: ['mars_thrust', 7, 15, 24, { legs: 0, aim: [[0, 0, 1], [0, -.35, 1]] }], a3: ['m_right_hand_sword_slash', 8, 16, 24, { legs: 0, aim: [[0, .6, .8], [0, -.8, .7]] }], m1: ['m_crouch_charge_and_throw', 140, 160, 176] } },
@@ -26,11 +26,11 @@ export const KITS: Record<GodId, Kit> = {
     heavy: ['pos_spin', 24, 39, 48, { two: .2 }], smite: ['m_heavy_hammer_swing', 34, 45, 51, { two: .24 }], launch: ['m_charged_upward_slash', 14, 30, 38], a1: ['m_thrust_slash', 10, 23, 30, { legs: 0, aim: [[0, 0, 1], [0, -.3, 1]] }], a2: ['m_axe_spin_attack', 19, 27, 35, { legs: 0, two: .2 }], a3: ['m_charged_axe_chop', 116, 132, 142, { legs: 0, two: .22 }],
     m1: ['m_punch_forward_with_both_fists', 19, 41, 56, { aim: [[-.3, .6, .6], [-.4, .9, .2]] }], m2: ['pos_plant', 42, 49, 56, { aim: [[0, 1, .1], [0, 1, .3]], two: 0 }] } },
   // Two tempers: small idle flourishes, then a turn that ends somewhere else.
-  Janus: { idle: ['m_idle_14', 2, 50, { rest: [-.3, .95, .25] }], run: ['m_run_fast_3', 0, 22, { rest: [-.1, .4, -.9] }], moves: {
+  Janus: { own: { still: 220, stride: 2.4, rest: [-.05, -1, .1], carry: [-.3, .5, -.85] }, moves: {
     l1: ['jan_flick', 3, 11, 17], l2: ['jan_key', 28, 37, 46], l3: ['m_quick_step_and_spin_dodge', 6, 17, 27], l4: ['m_skill_2', 4, 13, 18], heavy: ['m_double_blade_spin', 31, 42, 58], smite: ['m_skill_3', 9, 18, 23], launch: ['jan_back', 14, 23, 31],
     a1: ['m_mage_soell_cast_4', 9, 15, 22, { legs: 0 }], a2: ['m_double_combo_attack', 11, 20, 27, { legs: 0 }], a3: ['m_jump_attack', 60, 72, 82, { legs: 0 }], m1: ['m_mage_soell_cast', 12, 18, 25] } },
   // Unhurried reaping: weight on the back foot, the long blade drawn through and left there.
-  Anubis: { idle: ['anu_hook', 0, 34, { rest: [-.15, 1, .12] }], run: ['m_confident_strut', 13, 53, { rest: [-.2, .35, -.9] }], moves: {
+  Anubis: { own: { still: 260, stride: 2.4, rest: [-.12, 1, .04], carry: [-.16, 1, -.16] }, moves: {
     l1: ['anu_reap', 6, 13, 22], l2: ['m_left_slash', 10, 22, 31], l3: ['m_charged_slash', 20, 35, 43], l4: ['m_reaping_swing', 84, 98, 110], heavy: ['m_double_combo_attack', 28, 35, 44], smite: ['m_weapon_combo_2', 45, 59, 67], launch: ['anu_rise', 11, 20, 30],
     a1: ['m_weapon_combo_1', 13, 23, 29, { legs: 0 }], a2: ['m_weapon_combo_1', 64, 74, 82, { legs: 0 }], a3: ['m_triple_combo_attack', 58, 67, 76, { legs: 0 }], m1: ['m_mage_soell_cast_3', 11, 27, 40, { aim: [[-.3, .9, .2], [-.4, .9, 0]] }] } },
   // A cat: low, both paws, and the whole body thrown after them.
@@ -38,11 +38,11 @@ export const KITS: Record<GodId, Kit> = {
     l1: ['sek_claws', 13, 20, 25], l2: ['sek_low', 15, 25, 33], l3: ['m_backflip_and_hooks', 93, 103, 108], l4: ['m_sweeping_kick', 23, 38, 45], heavy: ['m_flying_fist_kick', 75, 86, 96], smite: ['m_lunge_spin_kick', 27, 38, 43], launch: ['m_ground_flip_and_sweep_up', 26, 45, 54],
     a1: ['m_punch_combo_2', 25, 32, 40, { legs: 0 }], a2: ['sek_claws', 38, 46, 50, { legs: 0 }], a3: ['m_360_power_spin_jump', 24, 36, 48] } },
   // A wall that walks. Everything starts in the hips and arrives late.
-  Cthulhu: { idle: ['cth_lift', 0, 28, { arms: .7, low: .05 }], run: ['m_male_head_down_charge', 0, 15, { low: .06 }], moves: {
+  Cthulhu: { own: { still: 230, stride: 2.15 }, moves: {
     l1: ['cth_swipe', 24, 35, 46], l2: ['m_elbow_strike', 29, 37, 43], l3: ['cth_smash', 38, 49, 60], heavy: ['m_punch_combo_2', 80, 89, 98], smite: ['m_jumping_punch', 42, 49, 58], launch: ['cth_lift', 34, 43, 50],
     a1: ['m_left_slash', 12, 22, 29, { legs: 0 }], a2: ['m_grip_and_throw_down', 96, 105, 112, { legs: 0 }], m1: ['m_crouch_and_push_forward', 46, 60, 72], m3: ['m_zombie_scream', 12, 28, 45] } },
   // Kicks from joints that should not bend there, each from a side it did not start on.
-  Nyarlathotep: { idle: ['nya_twitch', 0, 86, { arms: .8 }], run: ['m_run_fast_4', 0, 20], moves: {
+  Nyarlathotep: { own: { still: 190, stride: 2.7 }, moves: {
     l1: ['nya_whip', 20, 29, 34], l2: ['nya_bend', 14, 21, 30], l3: ['m_step_step_turn_kick', 38, 46, 51], l4: ['m_backflip_sweep_kick', 90, 100, 108], l5: ['m_lunge_roundhouse_kick', 56, 67, 75], heavy: ['m_double_kick_forward', 24, 36, 45], smite: ['m_large_step_then_high_kick', 37, 46, 53], launch: ['m_backflip_sweep_kick', 36, 49, 56],
     a1: ['m_punch_combo', 28, 38, 44, { legs: 0 }], a2: ['m_punch_combo', 28, 38, 44, { flip: true, legs: 0 }], a3: ['m_rising_flying_kick', 11, 20, 26] } },
   // No feet, no hurry. He points, and the sleeves do it.
@@ -62,14 +62,18 @@ const from = (w: Loop, f: number): Worn => { const o = w[3] ?? {}; return { a: {
 /** Two at once: standing into running. */
 function both(a: Worn, b: Worn, u: number): Worn { if (u < .02) return a; if (u > .98) return b; const v = (x?: number, y?: number, d = 1) => (x ?? d) + ((y ?? d) - (x ?? d)) * u; return { ...b, a: a.a, b: b.a, u, arms: v(a.arms, b.arms), legs: v(a.legs, b.legs), trunk: v(a.trunk, b.trunk), low: v(a.low, b.low, 0), aim: a.aim && b.aim ? mix(a.aim, b.aim, u) : u > .5 ? b.aim : a.aim, loose: false, two: u > .5 ? b.two : a.two }; }
 /** How long standing still takes to come round again, in frames. */
-export const still = (g: GodId) => { const i = KITS[g].idle; return Math.round(4 * max(8, (i[2] - i[1]) * 1.4)); };
-const stand = (g: GodId, t: number) => { const i = KITS[g].idle; return from(i, sway(i[1], i[2], t, 1.4)); };
+export const still = (g: GodId) => { const o = KITS[g].own, i = KITS[g].idle!; return o ? o.still : Math.round(4 * max(8, (i[2] - i[1]) * 1.4)); };
+/** How far the legs turn in a stride for each metre covered. */
+export const strides = (g: GodId, tall: number) => 2 * PI / (tall * (KITS[g].own?.stride ?? 2.05));
+/** Nothing recorded, only where the weapon points. */
+const bare = (g: GodId, aim?: number[]): Worn => ({ a: { c: KITS[g].moves.l1![0], f: 0 }, arms: 0, legs: 0, trunk: 0, aim });
+const stand = (g: GodId, t: number) => { const o = KITS[g].own, i = KITS[g].idle!; return o ? bare(g, o.rest) : from(i, sway(i[1], i[2], t, 1.4)); };
 /** Taken on the head, on the body, from the side. */
 const HURT: [string, number, number][] = [['m_hit_reaction', 9, 27], ['m_face_punch_reaction', 22, 46], ['m_face_punch_reaction_2', 26, 50]];
 /** What is worn at this moment, or nothing: then the hand-made pose stands alone. */
 export function worn(f: Fighter, t: number, run: number, speed: number, seed: number): Worn | undefined {
   const g = f.god, K = KITS[g], a = f.act, floats = g === 'Hastur';
-  if (a === 'idle') { const k = min(1, speed / 3), s = stand(g, t); if (k < .02) return s; if (!K.run) return { ...s, arms: (s.arms ?? 1) * (1 - k), trunk: (s.trunk ?? 1) * (1 - k) }; const [, x, y] = K.run, u = (run / (2 * PI)) % 1; return both(s, { ...from(K.run, x + (y - x) * u), loose: true }, k); }
+  if (a === 'idle') { const k = min(1, speed / 3), s = stand(g, t); if (k < .02) return s; if (K.own) return both(s, bare(g, K.own.carry), k); if (!K.run) return { ...s, arms: (s.arms ?? 1) * (1 - k), trunk: (s.trunk ?? 1) * (1 - k) }; const [, x, y] = K.run, u = (run / (2 * PI)) % 1; return both(s, { ...from(K.run, x + (y - x) * u), loose: true }, k); }
   if (a === 'guard') { if (!K.block) return undefined; const [, x, y] = K.block; return from(K.block, x + (y - x) * ((run / (2 * PI)) % 1) * (speed > .4 ? 1 : 0)); }
   if (a === 'hurt') { const [c, x, y] = HURT[seed % 3]; return { a: { c, f: x - 6 + (y - x + 6) * (1 - (1 - min(1, (t + 4) / 34)) ** 3), flip: seed % 2 > 0 }, arms: .85, trunk: floats ? .7 : 1 }; }
   if (a === 'stagger') return { a: { c: 'm_mummy_stagger', f: 14 + (t * .55) % 98 }, arms: .5 };
