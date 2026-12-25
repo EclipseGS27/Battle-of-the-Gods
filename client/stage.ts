@@ -78,7 +78,7 @@ export class Stage {
       const ring = new THREE.Mesh(new THREE.RingGeometry(.6, .645, 40), new THREE.MeshBasicMaterial({ color: SEAT[i], transparent: true, opacity: .85, depthWrite: false })); ring.rotation.x = -PI / 2; ring.renderOrder = 3; const mark = new THREE.Mesh(new THREE.ConeGeometry(.13, .26, 4).rotateX(PI), new THREE.MeshBasicMaterial({ color: '#fff' })); mark.visible = false; this.scene.add(ring, mark);
       const chased = s.fs.some((q) => q.god === 'Hastur' && q !== f), own = f.god === 'Nyarlathotep', two = f.god === 'Janus', sprite = (map: THREE.Texture, k: number) => { const x = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, depthTest: own })); x.scale.setScalar(k); x.visible = false; x.renderOrder = 9; this.scene.add(x); return x; }, signs = [...(chased ? LETTERS.map((_, n) => sprite(glyph(n), .42)) : []), ...(own ? [0, 1, 2].map(() => sprite(mask(), .5)) : []), ...(two ? [0, 1].map((n) => sprite(orb(n), .8)) : [])];
       this.seen.push({ b, at: v3(f.x, f.y, f.z), was: v3(f.x, f.y, f.z), run: 0, flinch: 0, jolt: null, snap: 0, yaw: Math.atan2(f.fx, f.fz), ring, mark, act: '', grow: 1, gone: 0, signs, doubles: [], trail: SIX.has(f.god) && f.god !== 'Sekhmet' ? new Trail(HUE[f.god].c, HUE[f.god].e) : null, tip: null }); const tr = this.seen[i].trail; if (tr) this.scene.add(tr.m); });
-    if (mine.length === 1) { const f = s.fs[mine[0]], g = s.fs[f.target] ?? s.fs[mine[0] ? 0 : 1]; this.yaw = Math.atan2(g.x - f.x, g.z - f.z) + aside(f.god, 9); }
+    if (mine.length === 1) { const f = s.fs[mine[0]], g = s.fs[f.target] ?? s.fs[mine[0] ? 0 : 1]; this.yaw = Math.atan2(g.x - f.x, g.z - f.z) + aside(f.god, 12); }
     this.miracles = new Miracles(this, r, this.camera);
     preloadSheets(['tidal-burst', 'kelp-forest', 'night-reef', 'frost-prison', 'sleet-squall', 'shadow-draw', 'prism-drive', 'rift-gate', 'sun-crown', 'golden-chord', 'spell-break', 'cross-parry', 'quickstep', 'dawn-strike', 'hushed-world', 'soft-landing', 'cloud-jump', 'cyclone-edge']);
     this.arena.follow(s.fs.map((f) => HUE[f.god].c), s.fs.map((f) => f.worship)); const h = this.goal(); this.eye.copy(h[0]); this.look.copy(h[1]);
@@ -292,7 +292,7 @@ export class Stage {
   private goal(): [V3, V3] {
     const s = this.s, me = this.mine.length === 1 ? this.mine[0] : -1; if (me >= 0) {
       const f = s.fs[me], p = this.seen[me].at, g = s.fs[f.target] ? this.seen[f.target].at : v3(); const d = g.clone().sub(p).setY(0), n = d.length(); if (n > 1.2) { const y = Math.atan2(d.x, d.z); let k = y + aside(f.god, n) - this.yaw; k = Math.atan2(sin(k), cos(k)); this.yaw += k * (Math.abs(k) > 1.9 ? .035 : .075) * min(1, n / 3); }
-      const fw = v3(sin(this.yaw), 0, cos(this.yaw)), wide = this.far, near = min(n, 9), mid = p.clone().lerp(g, n > 9 ? .5 * 9 / n : .5), back = 4.3 + near * .4 + Math.abs(p.y - g.y) * .5 + (s.fs.length > 2 ? 1 : 0) + wide * 3.2, high = (s.fs.length > 2 ? 2.5 : 1.75) + near * .11 + max(p.y, g.y) * .5 + wide * 2.2; return [mid.clone().addScaledVector(fw, -back).setY(high), mid.setY(1.2 + (p.y + g.y) * .48)];
+      const fw = v3(sin(this.yaw), 0, cos(this.yaw)), wide = this.far, near = min(n, 9), mid = p.clone().lerp(g, n > 9 ? .5 * 9 / n : .5), back = 4.3 + near * .4 + min(2, max(0, n - 6) * .32) + Math.abs(p.y - g.y) * .5 + (s.fs.length > 2 ? 1 : 0) + wide * 3.2, high = (s.fs.length > 2 ? 2.5 : 1.75) + near * .11 + max(p.y, g.y) * .5 + wide * 2.2; return [mid.clone().addScaledVector(fw, -back).setY(high), mid.setY(1.2 + (p.y + g.y) * .48)];
     }
     const on = s.fs.filter((f) => f.act !== 'dead' || f.t < 40), all = on.length ? on : s.fs, c = v3(); let x0 = 99, x1 = -99, z0 = 99, z1 = -99, y = 0; for (const f of all) { x0 = min(x0, f.x); x1 = max(x1, f.x); z0 = min(z0, f.z); z1 = max(z1, f.z); y = max(y, f.y); } c.set((x0 + x1) / 2, 1 + y * .3, (z0 + z1) / 2); const wide = max((x1 - x0) * .62, (z1 - z0) * .95, 3.5) + this.far * 3; this.yaw = PI; return [v3(c.x * .92, 3.2 + wide * .62 + y * .3, c.z + 4.5 + wide * .84), c];
   }
@@ -349,6 +349,6 @@ export class Stage {
   dispose() { this.r.shadowMap.autoUpdate = true; this.arena.dispose?.(); for (const q of this.things.values()) this.scene.remove(q.o); this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.geometry && !(m as unknown as THREE.SkinnedMesh).isSkinnedMesh) m.geometry.dispose(); }); }
 }
 const k_sun = new THREE.Vector3();
-/** How far round the camera stands from straight behind you. Further the closer the two are, and for a god with wings: your own back must not hide the enemy. */
-const aside = (g: GodId, n: number) => .72 + .36 * min(1, max(0, (4.2 - n) / 2.6)) + (g === 'Cthulhu' ? .12 : 0);
+/** How far round the camera stands from straight behind you. Further the closer the two are, less across the whole ring, where it would push you out of the picture, and for a god with wings: your own back must not hide the enemy. */
+const aside = (g: GodId, n: number) => .72 - .3 * min(1, max(0, (n - 5) / 5)) + .36 * min(1, max(0, (4.2 - n) / 2.6)) + (g === 'Cthulhu' ? .12 : 0);
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
