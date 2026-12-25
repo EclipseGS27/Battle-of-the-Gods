@@ -1,7 +1,7 @@
 // Which key does what. The first key of each action is the one named on screen. Modelled on Naraka: Bladepoint and Sekiro: see docs/CONTROLS.md.
 import { B } from '../src/sim/sim';
 export type Seat = 'keys' | 'keys2';
-export const ACTIONS = [['up', 'Move up'], ['down', 'Move down'], ['left', 'Move left'], ['right', 'Move right'], ['light', 'Light'], ['heavy', 'Heavy, hold to charge'], ['jump', 'Jump'], ['dash', 'Dash, or escape when hit'], ['aegis', 'Block'], ['grab', 'Grab, or break free'], ['m1', 'Special 1'], ['m2', 'Special 2'], ['m3', 'Special 3'], ['wrath', 'Super'], ['swap', 'Change target']] as const;
+export const ACTIONS = [['up', 'Move up'], ['down', 'Move down'], ['left', 'Move left'], ['right', 'Move right'], ['light', 'Light'], ['heavy', 'Heavy, hold to charge'], ['jump', 'Jump'], ['dash', 'Dash, or combo breaker when hit'], ['aegis', 'Block'], ['grab', 'Grab, or break free'], ['m1', 'Special 1'], ['m2', 'Special 2'], ['m3', 'Special 3'], ['wrath', 'Super'], ['swap', 'Change target']] as const;
 export type Action = (typeof ACTIONS)[number][0]; export type Binds = Record<Action, string[]>;
 export const BITS = Object.keys(B) as (keyof typeof B)[], SLOTS = 3;
 /** Left hand and mouse first, then the right hand alone on the letters, then the spare buttons of a mouse. */
