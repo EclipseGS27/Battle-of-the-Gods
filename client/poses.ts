@@ -1,14 +1,17 @@
 // Every pose of every god, made by hand. Angles in degrees, lengths in heights of the god. Left out means at rest. posing.ts explains the words.
 import { GODS, RULES as R, type GodId, type MoveId } from '../src/sim/data';
 import type { Act, Fighter } from '../src/sim/sim';
-import { fit, marks } from './fits'; import { still, worn } from './moves'; import { blend, legs, play, type Key, type P, type Show, type Style } from './posing'; import { PANTHEON } from './pantheon';
+import { fit, marks } from './fits'; import { still, worn } from './moves'; import { blend, gait, legs, play, type Key, type P, type Show, type Style } from './posing'; import { PANTHEON } from './pantheon';
 export { HANDS, type P, type Show } from './posing';
 const { sin, cos, max, min, PI } = Math;
 
 // ---------------------------------------------------------------- Cthulhu: the weight of water. Everything starts in the hips and arrives like a wall.
 const cth: Style = {
   guard: { lean: 12, twist: 14, head: [-8, -12, 4], la: [28, 26, 6], ra: [10, 30, 0], lf: 48, rf: 52, claw: 18, lft: [.1, 0, .05], rft: [-.1, 0, .05], mv: [0, 0, -.055], w: [6, 8] },
-  run: (p) => ({ ...legs(p, { thigh: 34, knee: 46, lean: 20, arm: 24, bob: .03 }), w: [-14, 22], claw: 14 }),
+  // He stands like something that has never had to hurry: wide, over them, wings half open and breathing, the claws closing by themselves.
+  idle: (t) => { const a = t / 230 * 2 * PI, b = sin(a), c = sin(a - .9), d = sin(a - 1.7); return { lean: 13 + 3 * b, twist: 8 + 3 * d, side: 2 * d, head: [-12 - 3 * c, -8 + 9 * d, 4 * c], la: [-2 + 3 * c, 26 + 3 * b, 0], ra: [-12 + 3 * d, 28 + 3 * b, 0], lf: 12 + 5 * c, rf: 8 + 5 * d, claw: 14 + 16 * max(0, sin(a - 2.2)), lft: [.08, 0, .06], rft: [.02, 0, .08], ll: [40, 40, 0], rl: [40, 40, 0], mv: [0, .012 * d, -.03 - .012 * b], w: [34 + 9 * c, -4 - 4 * c] }; },
+  // A tower wading (Potemkin's walk): sinks deep on to each foot, heaves himself up over it, the arms hang and swing late, the wings beat down as he drops.
+  run: (p) => { const s = sin(p - .5), drop = cos(2 * p - 1.1), late = sin(p - 1.1); return { ...gait(p, { reach: .33, stand: .4, lift: .1, out: .04, toe: 34, z: -.02 }), lean: 31 + 7 * drop, twist: -11 * s, side: -7 * s, waist: [4, 6 * s, 3 * s], head: [-32 - 6 * drop, 6 * s, 4 * s], la: [44 - 26 * late, 16, 4], ra: [44 + 26 * late, 16, 4], lf: 26 + 8 * drop, rf: 26 + 8 * drop, claw: 16, mv: [0, .035 * s, -.075 - .05 * drop], w: [20 + 20 * drop, 6 - 10 * drop], sq: 1 - .025 * drop }; },
   air: { plant: 0, lean: 8, ll: [48, 66, 8], rl: [16, 50, 10], la: [40, 52, 0], ra: [30, 60, 0], lf: 40, rf: 46, w: [46, -18], head: [6, 0, 0], claw: 10 },
   dash: { plant: 0, lean: 34, waist: [22, 0, 0], head: [-40, 0, 0], ll: [58, 70, 0], rl: [-26, 30, 0], la: [-36, 24, 0], ra: [-44, 26, 0], lf: 16, rf: 14, w: [-26, 40], sq: 1.06 },
   aegis: { lean: -8, twist: 0, la: [78, -6, 38], ra: [84, -8, 34], lf: 88, rf: 82, claw: -12, w: [-6, -52], head: [10, 0, 0], mv: [-.02, 0, -.07], lft: [.12, 0, .06], rft: [-.12, 0, .06], fury: 1 },
@@ -38,7 +41,10 @@ const cth: Style = {
 // ---------------------------------------------------------------- Nyarlathotep: a puppet laughing at its own strings. Wrong joints, sudden stops, the head never still.
 const nya: Style = {
   guard: { lean: 24, twist: -20, side: 8, head: [-20, 16, 22], la: [46, 14, 10], ra: [16, 34, 0], lf: 74, rf: 30, claw: -10, lft: [.14, 0, .02], rft: [-.12, 0, .06], mv: [0, 0, -.08] },
-  run: (p) => ({ ...legs(p, { thigh: 48, knee: 70, lean: 40, arm: 40, bob: .05 }), la: [-52 - 16 * sin(p), 18, 0], ra: [-52 + 16 * sin(p), 18, 0], head: [-36, 8 * sin(p), 14 * cos(p)] }),
+  // Up on his hooves with his hands hung from strings: long stillnesses, a twitch that runs from the head to the fingers, and now and then a hoof that paws the ground.
+  idle: (t) => { const a = t / 190 * 2 * PI, b = sin(a), hit = (at: number, n: number) => { const u = (t % 190 - at) / n; return u > 0 && u < 1 ? sin(u * PI * 3) * (1 - u) : 0; }, j = hit(38, 16), k = hit(121, 12), u = (t % 190 - 140) / 34, paw = u > 0 && u < 1 ? u : 0; return { lean: 20 + 3 * b, twist: -14 + 4 * sin(a - 1) + 8 * j, side: 7 + 3 * b - 6 * k, head: [-16 + 6 * sin(a - 1.4) - 12 * j, 12 + 20 * k, 14 * b + 34 * j - 22 * k], la: [44 + 5 * b + 10 * k, 30, 6], ra: [16 - 5 * b - 14 * j, 40, 0], lf: 56 + 6 * b, rf: 62 + 20 * j, lh: -46 + 26 * k, rh: -40 + 30 * j, claw: -6 + 22 * Math.abs(j + k), lft: [.04, 0, -.02], rft: [-.02 + (paw ? .13 * sin(paw * PI * 2) : 0), paw ? .05 * max(0, sin(paw * PI * 2 + .6)) : 0, .05], ll: [40, 40, 0], rl: [40, 40 + (paw ? 30 * sin(paw * PI) : 0), 0], mv: [0, .01 * b, -.035 - .008 * b] }; },
+  // Goat's legs do not jog. He bounds as a goat gallops: both hooves strike almost together, the back coils, and he is thrown forward with his arms reaching like forelegs.
+  run: (p) => { const u = ((p / (2 * PI)) % 1 + 1) % 1, air = u > .36 ? sin((u - .36) / .64 * PI) : 0, c = cos(p - .35), l = cos(p - .8), r = cos(p - .35); return { ...gait(p, { reach: .24, stand: .26, lift: .13, off: .1, out: .01, toe: 58, z: -.03 }), lean: 40 + 13 * c, waist: [8 + 9 * c, 5, 0], twist: 8, head: [-52 - 12 * c, 0, 10 * sin(p)], la: [34 + 58 * l, 20, 0], ra: [30 + 58 * r, 24, 0], lf: 44 - 26 * l, rf: 44 - 26 * r, lh: -20 * l, rh: -20 * r, claw: -12, mv: [0, 0, -.1 + .15 * air], sq: .97 + .06 * air }; },
   air: { plant: 0, lean: 20, ll: [70, 110, 14], rl: [30, 90, 14], la: [60, 70, 0], ra: [20, 80, 0], lf: 60, rf: 80, head: [-20, 0, 20] },
   dash: { plant: 0, lean: 60, waist: [30, 0, 0], head: [-70, 0, 20], ll: [80, 90, 0], rl: [-40, 20, 0], la: [-70, 10, 0], ra: [-74, 10, 0], lf: 6, rf: 6, sq: 1.12 },
   aegis: { lean: -24, twist: 30, side: -14, la: [96, -14, 30], ra: [40, 60, 0], lf: 100, rf: 100, claw: -24, head: [-10, -30, -30], mv: [-.04, 0, -.06], fury: 1 },
@@ -136,7 +142,7 @@ function posed(f: Fighter, t: number, run: number, speed: number, seed: number):
 function stand(f: Fighter, t: number, run: number, speed: number, seed: number): P {
   const s = STYLE[f.god], a: Act = f.act, w = f.god === 'Cthulhu' ? 1 : .6;
   switch (a) {
-    case 'idle': { const k = min(1, speed / 3); return k < .02 ? s.guard : blend(s.guard, s.run(run), k); }
+    case 'idle': { const k = min(1, speed / 3); const g = s.idle ? s.idle(t) : s.guard; return k < .02 ? g : blend(g, s.run(run), k); }
     case 'air': return { ...s.air, lean: (s.air.lean ?? 0) - f.vy * 1.6, w: [30 + 34 * sin(t * .28), -10] };
     case 'dash': if (f.god === 'Cthulhu' && f.y <= 0) return { ...s.dash, up: -min(1.15, t * .28) }; return t < GODS[f.god].dash.frames - 7 ? s.dash : blend(s.dash, s.guard, min(1, (t - GODS[f.god].dash.frames + 7) / 7)); case 'aegis': return play([[0, s.guard], [3, s.aegis, 'pop'], [16, s.aegis], [34, s.guard]], t);
     // every blow taken on the block drives the feet back and the arms in
