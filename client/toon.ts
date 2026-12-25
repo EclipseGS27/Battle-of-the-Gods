@@ -10,16 +10,16 @@ export const heading = (round: number, up = 0) => { const a = round * PI / 180, 
 /** A place on the ground: degrees round, and how far. */
 export const spot = (round: number, far: number, y = 0) => heading(round).multiplyScalar(far).setY(y);
 
-export interface Paint { sun: THREE.Vector3; /** Colours: the light, the shadow, the haze away from the sun and towards it. */ light: string; shade: string; haze: string; glare: string; /** Where the haze starts and where it has swallowed everything. */ near: number; far: number; /** What the world is multiplied by away from the fight, so that the fighters are the brightest thing in the picture. */ night: [number, number, number] }
+export interface Paint { sun: THREE.Vector3; /** Colours: the light, the shadow, the haze away from the sun and towards it. */ light: string; shade: string; haze: string; glare: string; /** Where the haze starts and where it has swallowed everything. */ near: number; far: number; /** What the world is multiplied by away from the fight, so that the fighters are the brightest thing in the picture. */ night: [number, number, number]; /** The light the fight stands in. */ pool?: [number, number, number] }
 /** Everything the materials of one stage share, so that a Wrath darkens all of it at once. */
 export class Air {
   u: Record<string, THREE.IUniform>;
-  constructor(readonly p: Paint) { const c = (x: string) => ({ value: new THREE.Color(x) }); this.u = { t: { value: 0 }, dark: { value: 0 }, flare: { value: 0 }, mood: c('#38507a'), sun: { value: p.sun }, light: c(p.light), shade: c(p.shade), haze: c(p.haze), glare: c(p.glare), reach: { value: new THREE.Vector2(p.near, p.far) }, focus: { value: new THREE.Vector3() }, night: { value: new THREE.Vector3(...p.night) }, grain: { value: noise() } }; }
+  constructor(readonly p: Paint) { const c = (x: string) => ({ value: new THREE.Color(x) }); this.u = { t: { value: 0 }, dark: { value: 0 }, flare: { value: 0 }, mood: c('#38507a'), sun: { value: p.sun }, light: c(p.light), shade: c(p.shade), haze: c(p.haze), glare: c(p.glare), reach: { value: new THREE.Vector2(p.near, p.far) }, focus: { value: new THREE.Vector3() }, night: { value: new THREE.Vector3(...p.night) }, pool: { value: new THREE.Vector3(...(p.pool ?? [1.1, 1.06, .98])) }, grain: { value: noise() } }; }
 }
 /** Haze, and what a Wrath does to the colours of the world. Shared by every shader of these stages. */
-export const AIR = `uniform float t, dark, flare; uniform vec3 mood, sun, light, shade, haze, glare; uniform vec2 reach; uniform sampler2D grain; uniform vec3 focus, night;
+export const AIR = `uniform float t, dark, flare; uniform vec3 mood, sun, light, shade, haze, glare; uniform vec2 reach; uniform sampler2D grain; uniform vec3 focus, night, pool;
   vec3 hazeAt(vec3 d){ float q = max(0., dot(normalize(d.xz), normalize(sun.xz))); return mix(haze, glare, pow(q, 5.)*.85); }
-  vec3 air(vec3 c, vec3 w){ vec3 d = w - cameraPosition; float l = length(d), k = smoothstep(reach.x, reach.y, l)*(1. - .55*smoothstep(0., 34., w.y)); return mix(c, hazeAt(d), k*.86)*mix(vec3(1.1, 1.06, .98), night, smoothstep(2.5, 14., length(w.xz - focus.xz))); } /* a pool of light where the fight is, dusk round it */
+  vec3 air(vec3 c, vec3 w){ vec3 d = w - cameraPosition; float l = length(d), k = smoothstep(reach.x, reach.y, l)*(1. - .55*smoothstep(0., 34., w.y)); return mix(c, hazeAt(d), k*.86)*mix(pool, night, smoothstep(1.5, 12.5, length(w.xz - focus.xz) + 3.*(texture2D(grain, w.xz*.035).r - .5))); } /* a pool of light where the fight is, dusk round it */
   vec3 omen(vec3 c){ float l = dot(c, vec3(.3, .59, .11)); vec3 m = mood/max(.12, max(mood.r, max(mood.g, mood.b))); return mix(c, m*(l*l*.75 + l*.12) + m*.012, dark) + mood*flare*(.12 + l*.5); }`;
 const END = `
   #include <tonemapping_fragment>
