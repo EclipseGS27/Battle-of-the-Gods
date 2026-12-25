@@ -1,4 +1,4 @@
-// The Yellow Field: a battlefield so old that grass has grown over it. Two suns, one dead tree, and the sword nobody came back for.
+// The Yellow Field: a battlefield so old that grass has grown over it. A gold moon, one dead tree, and the sword nobody came back for.
 import * as THREE from 'three';
 import { RULES } from '../src/sim/data'; import { Vista } from './vista'; import type { Surface } from './arena';
 import { AIR, block, boulder, crown, dice, drawn, heading, ink, join, leafPicture, many, range, ridge, rough, sky, smooth, spot, toon, Trace, tree, tube, type Air } from './toon';
@@ -10,7 +10,7 @@ const PRESSED = `float pressed(vec2 p){ float r = length(p), a = atan(p.y, p.x),
 export class Field extends Vista {
   surface: Surface = 'grass'; private blades: { g: THREE.InstancedBufferGeometry; n: number }[] = []; private full = 0;
   constructor() {
-    super({ sun: heading(...SUN), light: '#ffe2a0', shade: '#2c4a5c', haze: '#28566a', glare: '#4f8a8c', near: 40, far: 210, night: [.27, .43, .56], pool: [2.35, 1.4, .62] }, new Trace(256, .93, .988), { sunRound: SUN[0], lampLow: 1.1, ground: '#6b4312' });
+    super({ sun: heading(...SUN), light: '#ffe2a0', shade: '#2c4a5c', haze: '#28566a', glare: '#4f8a8c', near: 40, far: 210, night: [.27, .43, .56], pool: [1.85, 1.3, .8] }, new Trace(256, .93, .988), { sunRound: SUN[0], lampLow: 1.1, ground: '#6b4312' });
     const air = this.air, g = this.group, line = ink(air, { color: '#140a06' }), thin = ink(air, { color: '#1c0f08', width: .0014 }), d = dice(23);
     g.add(sky(air, { clouds: 'sky-field', up: '#0d2c40', mid: '#23677a', low: '#6fb0a8', cloud: ['#2b6474', '#6fa8a8', '#f2e6bc'], disc: '#ffd36a', size: 4.4, moon: true, stars: .8 }));
     // ground, and hills behind it
@@ -26,7 +26,7 @@ export class Field extends Vista {
     const rock = toon(air, { color: '#93a19a', brush: .8, grain: .13, moss: '#5f8f4a' }); for (const [s, a, r, k] of [[1, 247, 27, 4.4], [2, 333, 28, 5], [3, 341, 33, 3], [6, 12, 31, 3.6], [7, 150, 29, 4.2], [8, 205, 30, 3.4], [9, 78, 33, 4.6]] as const) { const o = drawn(boulder(s), rock, line), p = spot(a, r); o.scale.set(k * 1.35, k * .78, k); o.position.copy(p).setY(land(p.x, p.z) + k * .12); o.rotation.y = s * 1.3; g.add(o); }
     const menhir = block(1.7, 6, 1.1, 8), men: THREE.Matrix4[] = []; for (let i = 0; i < 9; i++) { const a = 112 + i * 9.5, p = spot(a, 50 + 6 * Math.sin(i * .8)); if (i === 5) continue; men.push(new THREE.Matrix4().compose(p.setY(2.1 + land(p.x, p.z)), new THREE.Quaternion().setFromEuler(new THREE.Euler(d.in(-.12, .12), -(a + 90) * PI / 180, d.in(-.14, .14))), v(d.in(.9, 1.4), d.in(.8, 1.3), 1.1))); } g.add(many(menhir, rock, men, thin));
     const kerb: THREE.Matrix4[] = [], N = 26; for (let i = 0; i < N; i++) { const a = i / N * 360 + d.in(-3, 3); kerb.push(new THREE.Matrix4().compose(spot(a, R + 1, d.in(-.08, .1)), new THREE.Quaternion().setFromEuler(new THREE.Euler(d.in(-.3, .3), d.r() * 6, d.in(-.3, .3))), v(d.in(.3, .55), d.in(.28, .5), d.in(.28, .5)))); } g.add(many(boulder(5, 2), rock, kerb, thin));
-    // gold thickets along the skyline
+    // red thickets along the skyline
     const leaf = toon(air, { map: leafPicture('small'), color: '#d8322c', through: .5, wind: .06 }), bush = [1, 2].map((s) => crown(s + 40, Array.from({ length: 9 }, () => v(d.in(-2.2, 2.2), d.in(.5, 2.4), d.in(-1.6, 1.6))), 1.3, 14, .62)); bush.forEach((b) => { const at: THREE.Matrix4[] = [], c: THREE.Color[] = []; for (let i = 0; i < 62; i++) { const p = spot(d.r() * 360, d.in(62, 98)), s = d.in(.9, 2); p.y = land(p.x, p.z); at.push(new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, d.r() * 6, 0)), v(s, s * d.in(.8, 1.2), s))); c.push(new THREE.Color(['#fff', '#d88a90', '#ff9a5a'][i % 3])); } g.add(many(b, leaf, at, undefined, c)); });
     // grass: thick and short where they fight, tall past the edge, thinner and wider with distance
     this.grow(26000, 0, R + .4, .5, .017, air, true); this.grow(19000, R + .7, 33, 1.15, .03, air, false); this.grow(10000, 33, 74, 1.5, .1, air, false);
@@ -95,7 +95,7 @@ const grass = {
     }`,
   f: `${SHADOW}
     ${AIR} ${GOLD} varying vec3 w; varying float h, gust, tone;
-    void main(){ vec3 V = normalize(w - cameraPosition); float back = pow(max(0., dot(normalize(V.xz), normalize(sun.xz))), 3.); vec3 k = gold(w.xz, h + (tone - .5)*.2, gust); k *= light*(1. + .42*back*smoothstep(.3, .6, h)); k *= mix(vec3(.45, .38, .46), vec3(1.), getShadowMask()); k = air(k, w); gl_FragColor = vec4(omen(k), 1.);
+    void main(){ vec3 V = normalize(w - cameraPosition); float back = pow(max(0., dot(normalize(V.xz), normalize(sun.xz))), 3.); vec3 k = gold(w.xz, h + (tone - .5)*.2, gust); if (tone > .985 && h > .5) k = mix(vec3(.62, .035, .03), vec3(1., .2, .1), step(.78, h)); /* poppies */ k *= light*(1. + .42*back*smoothstep(.3, .6, h)); k *= mix(vec3(.45, .38, .46), vec3(1.), getShadowMask()); k = air(k, w); gl_FragColor = vec4(omen(k), 1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }` };

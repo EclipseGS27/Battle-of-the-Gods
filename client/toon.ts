@@ -19,7 +19,7 @@ export class Air {
 /** Haze, and what a Wrath does to the colours of the world. Shared by every shader of these stages. */
 export const AIR = `uniform float t, dark, flare; uniform vec3 mood, sun, light, shade, haze, glare; uniform vec2 reach; uniform sampler2D grain; uniform vec3 focus, night, pool;
   vec3 hazeAt(vec3 d){ float q = max(0., dot(normalize(d.xz), normalize(sun.xz))); return mix(haze, glare, pow(q, 5.)*.85); }
-  vec3 air(vec3 c, vec3 w){ vec3 d = w - cameraPosition; float l = length(d), k = smoothstep(reach.x, reach.y, l)*(1. - .55*smoothstep(0., 34., w.y)); return mix(c, hazeAt(d), k*.86)*mix(pool, night, smoothstep(1.5, 12.5, length(w.xz - focus.xz) + 3.*(texture2D(grain, w.xz*.035).r - .5))); } /* a pool of light where the fight is, dusk round it */
+  vec3 air(vec3 c, vec3 w){ vec3 d = w - cameraPosition; float l = length(d), k = smoothstep(reach.x, reach.y, l)*(1. - .55*smoothstep(0., 34., w.y)); return mix(c, hazeAt(d), k*.86)*mix(pool, night, smoothstep(1.5, 10., length(w.xz - focus.xz) + 3.*(texture2D(grain, w.xz*.035).r - .5))); } /* a pool of light where the fight is, dusk round it */
   vec3 omen(vec3 c){ float l = dot(c, vec3(.3, .59, .11)); vec3 m = mood/max(.12, max(mood.r, max(mood.g, mood.b))); return mix(c, m*(l*l*.75 + l*.12) + m*.012, dark) + mood*flare*(.12 + l*.5); }`;
 const END = `
   #include <tonemapping_fragment>
