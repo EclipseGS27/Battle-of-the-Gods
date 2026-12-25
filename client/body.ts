@@ -42,7 +42,7 @@ function move(s: THREE.WebGLProgramParametersWithUniforms, sway: boolean, lag: b
     { vec3 q = position*11.; float w = _sway*(.013 + .03*fury), tt = time*(1.5 + 2.5*fury); transformed += w*vec3(sin(tt + q.y*1.3 + q.x*.7) + .5*sin(tt*1.7 + q.z*1.9), .6*sin(tt*.8 + q.x*1.1 + q.z), cos(tt*.9 + q.y*1.5 + q.x) + .5*cos(tt*1.6 + q.x*1.7)); }`);
   if (lag) v = v.replace('#include <skinning_vertex>', `vec4 loose = bindMatrix*vec4(transformed, 1.);
     #include <skinning_vertex>
-    if (_soft*lagOn > .01) { vec4 l = lagBone(skinIndex.x)*loose*skinWeight.x + lagBone(skinIndex.y)*loose*skinWeight.y + lagBone(skinIndex.z)*loose*skinWeight.z + lagBone(skinIndex.w)*loose*skinWeight.w; vec3 pull = ((bindMatrixInverse*l).xyz - transformed)*_soft*lagOn; transformed += pull*min(1., .16/max(length(pull), 1e-5)); }`);
+    if (_soft*lagOn > .01) { vec4 l = lagBone(skinIndex.x)*loose*skinWeight.x + lagBone(skinIndex.y)*loose*skinWeight.y + lagBone(skinIndex.z)*loose*skinWeight.z + lagBone(skinIndex.w)*loose*skinWeight.w; vec3 pull = ((bindMatrixInverse*l).xyz - transformed)*_soft*lagOn; transformed += pull*.085/(.085 + length(pull)); /* eases into its limit: with a hard one all the hair stops at the same line, as a slab */ }`);
   s.vertexShader = v;
 }
 /** Pushes a painted skin towards its god's place in the cast: Cthulhu dark and cold, not a green toy. */

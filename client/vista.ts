@@ -4,7 +4,7 @@ import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { Crowd, type Arena, type Surface } from './arena';
 import { AIR, Air, dice, heading, Trace, type Paint } from './toon';
 export abstract class Vista implements Arena {
-  group = new THREE.Group(); abstract surface: Surface; protected air: Air; protected trace: Trace; protected lamps: Crowd; private lamp = new THREE.DirectionalLight('#fff', 3); private hemi = new THREE.HemisphereLight('#fff', '#555', 2); private mirror?: Reflector; private wide = 0; private t = 0; private want = new THREE.Color(); private wantDark = 0; private dark = 0; private flare = 0;
+  group = new THREE.Group(); abstract surface: Surface; protected air: Air; protected trace: Trace; protected lamps: Crowd; private lamp = new THREE.DirectionalLight('#fff', 3); private hemi = new THREE.HemisphereLight('#fff', '#555', 2); private mirror?: Reflector; private wide = 0; private t = 0; private want = new THREE.Color(); private wantDark = 0; private dark = 0; private flare = 0; /** How large the picture in the floor is drawn, against the screen. */ private glassy = .55;
   constructor(paint: Paint, trace: Trace, o: { sunRound: number; lampLow: number; ground: string }) {
     this.air = new Air(paint); this.trace = trace; this.lamps = new Crowd(dice(5).r, 40, 24, o.lampLow, 1.1, 300);
     // the drawn sun hangs low where it looks best; the one that casts shadows stands higher, or they would run off the stage
@@ -15,7 +15,8 @@ export abstract class Vista implements Arena {
   flash(k: number) { this.flare = Math.max(this.flare, k); }
   touch(x: number, z: number, r: number, power: number) { this.trace.push(x, z, r, power); }
   tick(dt: number) { const u = this.air.u; this.t += dt; const k = 1 - Math.exp(-dt * (this.wantDark ? 9 : 2.2)); (u.mood.value as THREE.Color).lerp(this.want, this.dark < .05 ? 1 : k); this.dark += (this.wantDark * .86 - this.dark) * k; this.flare = Math.max(0, this.flare - dt * 3); u.t.value = this.t; u.dark.value = this.dark; u.flare.value = this.flare; this.lamp.intensity = 3 - 1.4 * this.dark; this.hemi.intensity = 2 - this.dark; this.lamps.tick(dt); }
-  before(gl: THREE.WebGLRenderer, dt: number) { this.trace.tick(gl, dt); if (!this.mirror) return; const s = gl.getDrawingBufferSize(new THREE.Vector2()).multiplyScalar(.55).floor(); if (s.x !== this.wide) { this.wide = s.x; this.mirror.getRenderTarget().setSize(Math.max(64, s.x), Math.max(64, s.y)); } }
+  before(gl: THREE.WebGLRenderer, dt: number) { this.trace.tick(gl, dt); if (!this.mirror) return; const s = gl.getDrawingBufferSize(new THREE.Vector2()).multiplyScalar(this.glassy).floor(); if (s.x !== this.wide) { this.wide = s.x; this.mirror.getRenderTarget().setSize(Math.max(64, s.x), Math.max(64, s.y)); } }
+  thrift(k: number) { this.glassy = [.55, .45, .33, .25][k]; }
   dispose() { this.trace.dispose(); this.mirror?.dispose(); }
   /** A round floor at height 0 that shows the world upside down. The fragment shader gets tDiffuse at at.xy/at.w, the place w, the trace and the shadows. */
   protected glass(radius: number, fragment: string, uniforms: Record<string, THREE.IUniform> = {}) {
@@ -25,6 +26,7 @@ export abstract class Vista implements Arena {
       void main(){ vec4 worldPosition = modelMatrix*vec4(position, 1.), mvPosition = viewMatrix*worldPosition; vec3 transformedNormal = normalMatrix*vec3(0., 0., 1.); w = worldPosition.xyz; at = textureMatrix*vec4(position, 1.); gl_Position = projectionMatrix*mvPosition;
       #include <shadowmap_vertex>
       }` } });
+    const seenBy = o.getReflectionCamera.bind(o); o.getReflectionCamera = (c) => { const r = seenBy(c); r.layers.set(0); return r; }; // see thrift in stage.ts
     const m = o.material as THREE.ShaderMaterial; m.lights = true; Object.assign(m.uniforms, THREE.UniformsUtils.clone(THREE.UniformsLib.lights), this.air.u, { trace: this.trace.tex }, uniforms); o.rotation.x = -Math.PI / 2; o.receiveShadow = true; o.renderOrder = -1; this.group.add(o);
   }
   /** Leaves, petals or chaff carried round the stage by the wind. */

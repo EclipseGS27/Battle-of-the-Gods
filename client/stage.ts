@@ -83,6 +83,9 @@ export class Stage {
     preloadSheets(['tidal-burst', 'kelp-forest', 'night-reef', 'frost-prison', 'sleet-squall', 'shadow-draw', 'prism-drive', 'rift-gate', 'sun-crown', 'golden-chord', 'spell-break', 'cross-parry', 'quickstep', 'dawn-strike', 'hushed-world', 'soft-landing', 'cloud-jump', 'cyclone-edge']);
     this.arena.follow(s.fs.map((f) => HUE[f.god].c), s.fs.map((f) => f.worship)); const h = this.goal(); this.eye.copy(h[0]); this.look.copy(h[1]);
   }
+  private saving = 0; private odd = 0;
+  /** What a slow machine does without, 0 nothing to 3: smooth edges, a sharp floor, outlines in the reflection, shadows drawn anew every frame, glow. The fighters themselves are never touched. */
+  thrift(k: number) { if (k === this.saving) return; this.saving = k; this.lens.thrift(k); this.arena.thrift?.(k); this.camera.layers.enable(1); this.r.shadowMap.autoUpdate = k < 2; this.scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && !Array.isArray(m) && m.side === THREE.BackSide && m.depthWrite) o.layers.set(k ? 1 : 0); }); }
   size(w: number, h: number) { this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.lens.size(w, h); }
   pos(i: number, up = 1.1) { return this.seen[i].at.clone().setY(this.seen[i].at.y + up); }
   pan(x: number, z: number) { const p = v3(x, 1, z).project(this.camera); return max(-1, min(1, p.x)); }
@@ -333,7 +336,7 @@ export class Stage {
   private aim(dt: number, wd: number, spin = 0, wide = 50, film = false) {
     const v = this.v;
     const c = this.camera, q = still ? 0 : v.trauma * v.trauma, n = this.t * 34; c.position.copy(this.eye); if (!still) { c.position.add(this.knock); c.position.x += (sin(n * 1.7) + sin(n * 2.9 + 1)) * .035 * q; c.position.y += (sin(n * 2.1 + 2) + sin(n * 1.2)) * .035 * q; } if (spin) c.position.sub(this.look).applyAxisAngle(Y1, spin).add(this.look); /* at once: a mouse must never feel late */ c.position.y = max(.4, c.position.y); c.lookAt(this.look); c.rotateX((sin(n * 1.1) + sin(n * 2.3)) * .012 * q); c.rotateY((sin(n * 1.3 + 2) + sin(n * 1.9)) * .012 * q); c.rotateZ(sin(n * .9) * .02 * q + this.roll); const fov = wide - 6 * min(1, this.punch); if (Math.abs(c.fov - fov) > .05) { c.fov = film ? fov : lerp(c.fov, fov, min(1, dt * 24)); c.updateProjectionMatrix(); }
-    if (still) v.impact = 0; c.updateMatrixWorld(); if (wd && !film) this.wade(wd); this.arena.before?.(this.r, wd); this.lens.draw(dt, v, c);
+    if (still) v.impact = 0; c.updateMatrixWorld(); if (wd && !film) this.wade(wd); this.arena.before?.(this.r, wd); if (this.saving > 1 && ++this.odd % 2) this.r.shadowMap.needsUpdate = true; this.lens.draw(dt, v, c);
   }
   /** Letters over the one he is naming; masks round the one who is never alone. */
   private signs(q: Seen, f: Fighter, b: Body) {
@@ -343,7 +346,7 @@ export class Stage {
   }
   /** Feet, and a body in flight close over it, leave a trail in the water or the grass. */
   private wade(dt: number) { this.s.fs.forEach((f, i) => { const p = this.seen[i].b.root; if (!p.visible || f.y > .5) return; const sp = Math.hypot(f.vx, f.vz), st = p.position, side = sin(this.seen[i].run) > 0 ? .22 : -.22; this.arena.touch?.(st.x - f.fz * side, st.z + f.fx * side, .55, min(.09, .004 + sp * .0045) * min(2, dt * 60)); }); }
-  dispose() { this.arena.dispose?.(); for (const q of this.things.values()) this.scene.remove(q.o); this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.geometry && !(m as unknown as THREE.SkinnedMesh).isSkinnedMesh) m.geometry.dispose(); }); }
+  dispose() { this.r.shadowMap.autoUpdate = true; this.arena.dispose?.(); for (const q of this.things.values()) this.scene.remove(q.o); this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.geometry && !(m as unknown as THREE.SkinnedMesh).isSkinnedMesh) m.geometry.dispose(); }); }
 }
 const k_sun = new THREE.Vector3();
 /** How far round the camera stands from straight behind you. Further the closer the two are, and for a god with wings: your own back must not hide the enemy. */
