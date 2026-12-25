@@ -161,6 +161,7 @@ export class Vfx {
     for (let i = 0; i < 3; i++) { const l = new THREE.PointLight('#fff', 0, 9, 1.6); this.group.add(l); this.lamps.push({ l, t: 1, life: 1, power: 0 }); }
     for (const r of [this.smokes, this.sparkle, ...Object.values(this.bits)]) r.mesh.visible = false;
   }
+  /** Light adds up: against a bright sky the same burst would hide both bodies, so it is dimmer there. */ bright = 1;
   private share = 1;
   /** Fewer particles and no lamps of its own, for weaker machines. */
   lean(share: number, lamps: boolean) { this.share = share; this.lamps.forEach((x, i) => { x.l.visible = lamps || !i; }); }
@@ -299,18 +300,18 @@ export class Vfx {
   }
   /** Rays standing out of a point, for things too bright to look at. */
   rays(at: V3, r: number, color: string, life = .6, n = 9) {
-    const u = { t: now, k: { value: 0 }, n: { value: n }, color: { value: hdr(color, 1.05) }, seed: { value: rnd(9) }, grain: { value: noise() } };
+    const u = { t: now, k: { value: 0 }, n: { value: n }, color: { value: hdr(color, 1.05 * this.bright) }, seed: { value: rnd(9) }, white: { value: this.bright }, grain: { value: noise() } };
     const m = new THREE.Mesh(quad, new THREE.ShaderMaterial({ uniforms: u, ...PREMUL, vertexShader: 'varying vec2 v; void main(){ v = uv*2. - 1.; vec4 c = modelViewMatrix*vec4(0., 0., 0., 1.); c.xy += position.xy*length(modelMatrix[0].xyz); c.z += .4; gl_Position = projectionMatrix*c; }',
-      fragmentShader: `varying vec2 v; uniform float t, k, n, seed; uniform vec3 color; ${NOISE}
+      fragmentShader: `varying vec2 v; uniform float t, k, n, seed, white; uniform vec3 color; ${NOISE}
         void main(){ float r = length(v), a = atan(v.y, v.x)/6.2832; float s = texture2D(grain, vec2(a*n*.111 + seed, seed + t*.05)).b, s2 = texture2D(grain, vec2(a*n*.25 - seed, seed*2. - t*.08)).a; float out_ = 1. - pow(1. - min(1., k*3.2), 3.), len = out_*(.35 + .75*s*s2*1.6); float ray = pow(s, 5.)*2.8*(.4 + s2)*smoothstep(len, len*.15, r)*smoothstep(0., .06, r - k*.35);
-          float heart = exp(-18.*r)*1.6*(1. - k); vec3 c = color*(ray + heart) + vec3(1.)*(pow(ray, 2.)*.25 + heart*.6); gl_FragColor = vec4(c*(1. - k)*(1. - k)*smoothstep(1., .8, r), 0.);
+          float heart = exp(-18.*r)*1.6*(1. - k); vec3 c = color*(ray + heart) + vec3(white)*(pow(ray, 2.)*.25 + heart*.6); gl_FragColor = vec4(c*(1. - k)*(1. - k)*smoothstep(1., .8, r), 0.);
           #include <colorspace_fragment>
         }` })); m.position.copy(at); m.scale.setScalar(r * 2); m.renderOrder = 10; this.add(m, life, (_t, k) => { u.k.value = k; });
   }
   /** An effect drawn in TsubuNova (MIT, see public/tn/LICENSE): 64 frames on one sheet, always facing the camera, or lying on the ground. */
   sheet(name: string, at: V3, o: { size: number; life: number; from?: number; to?: number; color?: string; power?: number; flat?: boolean; follow?: () => V3; alpha?: number }) {
     let t = sheets.get(name); if (!t) { t = new THREE.TextureLoader().load(`./tn/${name}.webp`); t.colorSpace = THREE.SRGBColorSpace; sheets.set(name, t); }
-    const u = { map: { value: t }, f: { value: 0 }, k: { value: 0 }, tint: { value: hdr(o.color ?? '#ffffff', (o.power ?? 1.6) * (o.color ? .8 : .5)) }, keep: { value: o.color ? 1 : 0 }, dark: { value: o.alpha ?? .35 } };
+    const u = { map: { value: t }, f: { value: 0 }, k: { value: 0 }, tint: { value: hdr(o.color ?? '#ffffff', (o.power ?? 1.6) * (o.color ? .8 : .5) * this.bright) }, keep: { value: o.color ? 1 : 0 }, dark: { value: o.alpha ?? .35 } };
     const m = new THREE.Mesh(quad, new THREE.ShaderMaterial({ uniforms: u, ...PREMUL, side: THREE.DoubleSide, vertexShader: o.flat ? 'varying vec2 v; varying float low; void main(){ v = uv; low = 1.; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }' : 'varying vec2 v; varying float low; void main(){ v = uv; vec4 c = modelViewMatrix*vec4(0., 0., 0., 1.); c.xy += position.xy*length(modelMatrix[0].xyz); low = (inverse(viewMatrix)*c).y; c.z += .5; gl_Position = projectionMatrix*c; }',
       fragmentShader: `varying vec2 v; varying float low; uniform sampler2D map; uniform float f, k, keep, dark; uniform vec3 tint; vec4 at(float i){ i = min(i, 63.); return texture2D(map, vec2((mod(i, 8.) + clamp(v.x, .012, .988))/8., 1. - (floor(i/8.) + 1. - clamp(v.y, .012, .988))/8.)); }
         void main(){ float i = floor(f); vec4 a = mix(at(i), at(i + 1.), f - i); float e = smoothstep(1., .62, length(v - .5)*2.)*smoothstep(1., .82, k)*smoothstep(.0, .7, low); vec3 c = a.rgb; c = mix(c, vec3(max(c.r, max(c.g, c.b))), keep)*tint; gl_FragColor = vec4(c*a.a*e, a.a*e*dark);
