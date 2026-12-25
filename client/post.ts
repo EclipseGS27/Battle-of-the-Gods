@@ -4,7 +4,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import type { Vfx } from './vfx';
+import { prefs } from './prefs'; import type { Vfx } from './vfx';
 
 export class Lens {
   private composer: EffectComposer; private last: ShaderPass; private bloom: UnrealBloomPass; on = true;
@@ -30,6 +30,6 @@ export class Lens {
     if (!this.on) return false;
     const u = this.last.uniforms, rip = u.rip.value as THREE.Vector4[], p = new THREE.Vector3(), e = new THREE.Vector3();
     rip.forEach((q, i) => { const r = v.ripples[i]; if (!r) return void (q.w = 0); const k = r.t / r.life; p.copy(r.p).project(camera); e.set(1, 0, 0).applyQuaternion(camera.quaternion).multiplyScalar(r.size).add(r.p).project(camera); q.set(p.x / 2 + .5, p.y / 2 + .5, Math.max(.004, Math.abs(e.x - p.x) / 2 * u.wide.value * (1 - (1 - k) ** 2.4)), .055 * r.power * (1 - k) ** 1.5); });
-    u.hit.value = v.impact; u.trauma.value = v.trauma; this.composer.render(dt); return true;
+    u.hit.value = v.impact * prefs.flash; u.trauma.value = v.trauma; this.composer.render(dt); return true;
   }
 }
