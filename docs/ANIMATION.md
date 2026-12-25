@@ -31,7 +31,7 @@ A library run is a human jogging, whoever wears it, so gods whose body or temper
 | Nyarlathotep | How goats gallop: both hind legs work together as springs | Hocks stay bent, the hooves land almost together, the back folds and opens | He bounds, never strides; standing, he paws the ground and jerks as if on strings |
 | Mars | Legionaries on the march | Knees up, boots flat, the shield never leaves the front | A heavy charge behind the shield, no heel thrown up into the cape |
 
-Throws, wraths, entrances, victories and most dashes are still posed by hand in `client/poses.ts` and `client/pantheon.ts`.
+Throws, the wind-up and blow of each Super, what they do in its cinematic (`client/film.ts`), entrances, victories and most dashes are still posed by hand in `client/poses.ts` and `client/pantheon.ts`.
 
 ## Nothing goes through anything
 

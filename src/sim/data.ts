@@ -140,7 +140,7 @@ export const GODS: Record<GodId, God> = {
     m2: { name: 'Teleport Strike', does: 'Teleports behind the enemy and hits them.', total: 38, cost: 40, when: [2, 11], behind: 14, safe: [4, 18], hits: [{ at: 21, len: 4, f: .9, up: 1, r: 1.4, dmg: 75, stun: 38, kb: 9, lift: 6, w: .65 }] },
     m3: { name: 'Black Hole', does: 'A slow orb follows the enemy, pulls them in, hits several times and explodes.', total: 40, cost: 50, when: [0, 8], cast: [{ at: 18, k: 'orb', f: 1.4 }] },
     wrath: { ...superb(18, 56, [.9], 1.4, [14, 18, 14], { total: 240, dmg: 330, hits: [[4, 1], [44, 1.5], [56, 1.5], [68, 1.5], [132, 1], [152, 1], [172, 1], [196, 5]] }, { behind: 13 }), name: 'Giant Black Hole', does: 'Appears behind the enemy and grabs. If it hits, clones attack them and a black hole swallows them.' } } },
-  Hastur: { name: 'Hastur', title: 'Long range', about: 'His attacks reach very far. Keep the enemy at a distance.', color: '#ffb21a', run: 1, weight: 1, ease: 1, tall: 2.3, likes: 3.3, might: .835,
+  Hastur: { name: 'Hastur', title: 'Long range', about: 'His attacks reach very far. Keep the enemy at a distance.', color: '#ffb21a', run: 1, weight: 1, ease: 1, tall: 2.3, likes: 3.3, might: .83,
     rule: { name: 'Curse', about: 'Each solid hit puts a mark on the enemy. The sixth mark explodes for big damage and sets off all your traps. Marks fade if you stop hitting.', full: 6 },
     string: ['l1', 'l2', 'l3'], air: ['a1', 'a2'], jumps: 2, hover: true, dash: { kind: 'glide', frames: 28, safe: 12, speed: 16.5, cost: 25 }, moves: {
     l1: along(blow(9, 28, 0, .8, 28, { kb: 2.4, w: .32 }, { rush: [2, 9, 6] }), 1, 2.3, 3.3), l2: along(blow(9, 29, 0, .8, 32, { kb: 2.4, stun: 29, w: .34 }, { rush: [2, 9, 6] }), 1, 2.3, 3.3), l3: blow(13, 42, 0, 2.9, 62, { kb: 15, lift: 6, w: .62, stun: 34, len: 4 }, { rush: [2, 13, 6] }),
@@ -152,7 +152,7 @@ export const GODS: Record<GodId, God> = {
     m2: { name: 'Trap', does: 'Puts a trap on the floor that launches the first enemy to touch it. Up to 3 at once.', total: 34, cost: 35, when: [1, 8], cast: [{ at: 14, k: 'sign', f: 2.4 }] },
     m3: { name: 'Slowing Mist', does: 'For 4 seconds, enemies near you move slower and lose Energy.', total: 36, cost: 45, when: [0, 3], cast: [{ at: 14, k: 'hali' }] },
     wrath: { ...superb(19, 58, [1.2, 2.6, 4, 5.2], 1, [4, 12, 8], { total: 238, dmg: 310, hits: [[4, 1], [100, 2], [120, 2], [140, 2], [184, 5]] }), name: 'Falling Stars', does: 'A long strip of cloth shoots forward. If it hits, it lifts the enemy up and stars fall on them.' } } },
-  Ithaqua: { name: 'Ithaqua', title: 'Air fighter', about: 'Three jumps and two free dashes in the air. Each one lets him start his air Lights again.', color: '#7fd8ff', run: 1.14, weight: 1, ease: 3, tall: 2.4, likes: 1.6, might: 1.05,
+  Ithaqua: { name: 'Ithaqua', title: 'Air fighter', about: 'Three jumps and two free dashes in the air. Each one lets him start his air Lights again.', color: '#7fd8ff', run: 1.14, weight: 1, ease: 3, tall: 2.4, likes: 1.6, might: 1.16,
     rule: { name: 'Air Power', about: 'Each hit you land in the air makes the next air hit stronger, up to 5 times. It is lost when you stay on the ground.', full: 5 },
     string: ['l1', 'l2', 'l3'], air: ['a1', 'a2', 'a3', 'a4'], jumps: 3, dash: { kind: 'gust', frames: 16, safe: 11, speed: 23, cost: 25, free: 2 }, moves: {
     l1: blow(6, 19, 1.15, 1.3, 38), l2: blow(6, 21, 1.15, 1.3, 32), l3: blow(8, 30, 1.1, 1.35, 46, { stun: 44, kb: 1.5, lift: 12, w: .5, len: 4 }, { rise: true }),
