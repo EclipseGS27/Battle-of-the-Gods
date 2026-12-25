@@ -30,7 +30,7 @@ export class Drill {
   step(ev: Ev[]): string {
     let say = ''; if (this.kind === 'learn') { if (this.lesson!.step(ev)) say = this.lesson!.at === this.lesson!.tasks.length - 1 ? 'Tutorial complete' : 'Good'; }
     else if (this.kind === 'trials') { const r = this.run.step(ev, this.s); if (r === 'done') { this.pause = 100; if (!this.demo) { this.passed = true; say = `Trial ${this.n + 1} complete`; const all = saved(); all[this.god] = [...new Set([...this.done, this.n])]; try { localStorage.setItem('trials', JSON.stringify(all)); } catch { /* a private window forgets */ } } } else if (r === 'lost') { this.pause = 45; if (!this.demo && this.run.at > 1) say = 'Combo dropped, try again'; }
-      if (this.pause && !--this.pause) this.again(); }
+      if (this.pause && !this.s.scene && !--this.pause) this.again(); }
     this.draw(); return say;
   }
   relabel() { this.drawn = ''; this.draw(); }

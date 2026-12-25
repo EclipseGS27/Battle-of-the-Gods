@@ -131,11 +131,11 @@ No motion inputs, no command lists and **no camera you have to steer**: it frame
 
 Two finer edges on top of it. **Smite** breaks a block or an Aegis from further away than a grab, but two Lights stop the charge. **Aegis** is the first 13 frames of a block: the attacker is staggered and wide open, and you gain Divinity.
 
-Nothing stops a Wrath except not being there.
+A Wrath can be blocked or dodged.
 
 ### Block *(built)*
 
-- Blocking is free. Hold it and nothing but a grab, a charged Heavy, a Super and a few specials gets through, from any side. You can still walk, slowly.
+- Blocking is free. Hold it and nothing but a grab, a charged Heavy and a few specials gets through, from any side. You can still walk, slowly.
 - It never wears out. The answer to somebody who only blocks is the grab. In `npm run beginner`, a player who mostly blocks still loses to everybody.
 - The yellow bar pays for specials and dashes.
 - **Combo breaker:** Dash after the second hit of a combo. Free, once a round (once a life in a Brawl). It throws the attacker back and both start again about five units apart. It does not work against a Super.
@@ -197,7 +197,7 @@ No two gods share a blow. Startup in frames.
 | Dash | Sinks, comes up under you hitting | Gone, and there | Long and low | Fast. Two free in the air |
 | Jumps | 2 | 2 | 2, and floats | 3 |
 
-Health is 1000. A launch and full air string does 110 to 330. After about 2.3 seconds in one combo (3.7 inside a Wrath) you burst free, with a second of safety.
+Health is 1000. A launch and full air string does 110 to 330. After about 2.3 seconds in one combo you burst free, with a second of safety.
 
 ### Two bars
 
@@ -216,11 +216,15 @@ Health is 1000. A launch and full air string does 110 to 330. After about 2.3 se
 
 ### Wrath, the ultimate
 
-A long cutscene stops the game for the two people who are not in it, and gets old. So:
+On screen it is the Super. A wind-up, one blow, and, if the blow lands, a cinematic, as in Mortal Kombat 11 and Injustice 2.
 
-1. **Omen (0.8 s).** Time stops for everybody, the sky takes the god's colour and the camera cuts to them. *(Built)*
-2. **Wrath (3 to 4 s).** It happens live in the arena. It can be dodged and it can hit more than one enemy. *(Built)*
-3. **Final Judgement (about 5 s).** The full cinematic, only when a Wrath lands the blow that **ends the match**. *(Later)*
+1. **Wind-up.** Everybody stands still for 26 frames while the camera leans in, so there is time to react. Then the god strikes, 16 to 20 frames in, each with a blow of their own.
+2. **Miss or block.** Nothing more happens. It is open to punishment, and half the meter stays. A combo breaker does not work against it.
+3. **Hit.** It takes one enemy into a cinematic of about four seconds. The fight stands still for everybody, online too. The damage falls blow by blow, less after a long combo, and a knockout waits for the last picture. Then both stand clear of each other, and the victim is safe for 55 frames.
+
+It also ends a combo: it reaches further for somebody who is already being hit.
+
+The rules are in `superb` and `RULES` in `src/sim/data.ts` and in `begin` and `film` in `sim.ts`. The pictures are in `client/film.ts`, one film a god, played by `client/cinema.ts`.
 
 **Clash** *(later)*. Two Wraths within a second of each other lock together: three timed presses, and the better timing pushes through.
 

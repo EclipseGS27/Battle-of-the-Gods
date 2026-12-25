@@ -34,11 +34,11 @@ export const KITS: Record<GodId, Kit> = {
     l1: ['anu_reap', 6, 13, 22], l2: ['m_left_slash', 10, 22, 31], l3: ['m_charged_slash', 20, 35, 43], l4: ['m_reaping_swing', 84, 98, 110], heavy: ['m_double_combo_attack', 28, 35, 44], smite: ['m_weapon_combo_2', 45, 59, 67], launch: ['anu_rise', 11, 20, 30],
     a1: ['m_weapon_combo_1', 13, 23, 29, { legs: 0 }], a2: ['m_weapon_combo_1', 64, 74, 82, { legs: 0 }], a3: ['m_triple_combo_attack', 58, 67, 76, { legs: 0 }], m1: ['m_mage_soell_cast_3', 11, 27, 40, { aim: [[-.3, .9, .2], [-.4, .9, 0]] }] } },
   // A cat: low, both paws, and the whole body thrown after them.
-  Sekhmet: { idle: ['sek_claws', 56, 73, { low: .1 }], run: ['m_run_fast', 0, 14], moves: {
+  Sekhmet: { own: { still: 150, stride: 2.05 }, run: ['m_run_fast', 0, 14], moves: {
     l1: ['sek_claws', 13, 20, 25], l2: ['sek_low', 15, 25, 33], l3: ['m_backflip_and_hooks', 93, 103, 108], l4: ['m_sweeping_kick', 23, 38, 45], heavy: ['m_flying_fist_kick', 75, 86, 96], smite: ['m_lunge_spin_kick', 27, 38, 43], launch: ['m_ground_flip_and_sweep_up', 26, 45, 54],
     a1: ['m_punch_combo_2', 25, 32, 40, { legs: 0 }], a2: ['sek_claws', 38, 46, 50, { legs: 0 }], a3: ['m_360_power_spin_jump', 24, 36, 48] } },
   // A wall that walks. Everything starts in the hips and arrives late.
-  Cthulhu: { own: { still: 230, stride: 2.15 }, moves: {
+  Cthulhu: { own: { still: 230, stride: 2.35 }, moves: {
     l1: ['cth_swipe', 24, 35, 46], l2: ['m_elbow_strike', 29, 37, 43], l3: ['cth_smash', 38, 49, 60], heavy: ['m_punch_combo_2', 80, 89, 98], smite: ['m_jumping_punch', 42, 49, 58], launch: ['cth_lift', 34, 43, 50],
     a1: ['m_left_slash', 12, 22, 29, { legs: 0 }], a2: ['m_grip_and_throw_down', 96, 105, 112, { legs: 0 }], m1: ['m_crouch_and_push_forward', 46, 60, 72], m3: ['m_zombie_scream', 12, 28, 45] } },
   // Kicks from joints that should not bend there, each from a side it did not start on.
@@ -50,7 +50,7 @@ export const KITS: Record<GodId, Kit> = {
     l1: ['has_lash', 6, 12, 22], l2: ['has_sleeve', 36, 44, 52, { flip: true }], l3: ['m_magic_genie', 58, 72, 86], heavy: ['has_point', 6, 13, 26], smite: ['m_mage_soell_cast_7', 20, 27, 40], launch: ['m_charged_spell_cast_1', 23, 33, 44, { flip: true }],
     a1: ['m_mage_soell_cast_1', 11, 19, 27], a2: ['m_charged_spell_cast', 12, 20, 30], m1: ['m_mage_soell_cast_8', 0, 8, 20], m2: ['has_point', 6, 13, 40] } },
   // Never quite down: long arms thrown first, the rest catching up.
-  Ithaqua: { idle: ['ith_howl', 0, 30, { arms: .8, low: .06 }], run: ['m_lean_forward_sprint', 0, 17], moves: {
+  Ithaqua: { own: { still: 240, stride: 2.05 }, run: ['m_lean_forward_sprint', 0, 17], moves: {
     l1: ['ith_rake', 15, 24, 31], l2: ['ith_twin', 5, 12, 20], l3: ['m_mage_soell_cast_6', 18, 25, 34], heavy: ['m_over_shoulder_throw', 90, 103, 112], smite: ['m_skill_3', 22, 35, 42], launch: ['ith_leap', 7, 18, 23],
     a1: ['ith_rake', 15, 24, 31, { flip: true, legs: 0 }], a2: ['m_double_combo_attack', 46, 53, 60, { legs: 0 }], a3: ['m_victory_fist_pump', 8, 14, 21, { legs: 0 }], a4: ['m_charged_ground_slam', 42, 50, 58, { legs: 0 }], m1: ['m_sword_shout', 20, 35, 50] } },
 };
@@ -73,7 +73,7 @@ const HURT: [string, number, number][] = [['m_hit_reaction', 9, 27], ['m_face_pu
 /** What is worn at this moment, or nothing: then the hand-made pose stands alone. */
 export function worn(f: Fighter, t: number, run: number, speed: number, seed: number): Worn | undefined {
   const g = f.god, K = KITS[g], a = f.act, floats = g === 'Hastur';
-  if (a === 'idle') { const k = min(1, speed / 3), s = stand(g, t); if (k < .02) return s; if (K.own) return both(s, bare(g, K.own.carry), k); if (!K.run) return { ...s, arms: (s.arms ?? 1) * (1 - k), trunk: (s.trunk ?? 1) * (1 - k) }; const [, x, y] = K.run, u = (run / (2 * PI)) % 1; return both(s, { ...from(K.run, x + (y - x) * u), loose: true }, k); }
+  if (a === 'idle') { const k = min(1, speed / 3), s = stand(g, t); if (k < .02) return s; if (K.own && !K.run) return both(s, bare(g, K.own.carry), k); if (!K.run) return { ...s, arms: (s.arms ?? 1) * (1 - k), trunk: (s.trunk ?? 1) * (1 - k) }; const [, x, y] = K.run, u = (run / (2 * PI)) % 1; return both(s, { ...from(K.run, x + (y - x) * u), loose: true }, k); }
   if (a === 'guard') { if (!K.block) return undefined; const [, x, y] = K.block; return from(K.block, x + (y - x) * ((run / (2 * PI)) % 1) * (speed > .4 ? 1 : 0)); }
   if (a === 'hurt') { const [c, x, y] = HURT[seed % 3]; return { a: { c, f: x - 6 + (y - x + 6) * (1 - (1 - min(1, (t + 4) / 34)) ** 3), flip: seed % 2 > 0 }, arms: .85, trunk: floats ? .7 : 1 }; }
   if (a === 'stagger') return { a: { c: 'm_mummy_stagger', f: 14 + (t * .55) % 98 }, arms: .5 };

@@ -24,6 +24,8 @@ export class Lens {
         }` })); this.composer.addPass(this.last);
   }
   samples(n: number) { for (const t of [this.composer.renderTarget1, this.composer.renderTarget2]) if (t.samples !== n) { t.samples = n; t.dispose(); } }
+  /** For a slow machine, 0 to 3: rougher edges first, the glow round lights last. */
+  thrift(k: number) { this.samples([4, 2, 0, 0][k]); this.bloom.enabled = k < 3; }
   size(w: number, h: number) { this.composer.setPixelRatio(this.r.getPixelRatio()); this.composer.setSize(w, h); this.last.uniforms.wide.value = w / Math.max(1, h); }
   /** True when it drew the frame. */
   draw(dt: number, v: Vfx, camera: THREE.Camera) {

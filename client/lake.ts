@@ -51,7 +51,7 @@ const WATER = `#include <common>
       float fr = .16 + .84*pow(1. - max(0., V.y), 2.6); fr *= 1. - .35*sh; vec3 k = mix(bed, mir*vec3(.72, .9, .88), min(.9, fr)); 
       float shadow = getShadowMask(); k *= mix(vec3(.45, .58, .62), vec3(1.), shadow);
       // light on it, in hard flat chips
-      vec3 H = reflect(-V, normalize(vec3(N.x*1.4, 1., N.z*1.4))); float gl = dot(normalize(H*vec3(1., .5, 1.)), normalize(sun*vec3(1., .5, 1.))); k += light*(smoothstep(.9966, .9972, gl)*.9 + smoothstep(.975, .98, gl)*.16)*(1. - dark)*shadow;
+      vec3 H = reflect(-V, normalize(vec3(N.x*1.4, 1., N.z*1.4))); float gl = dot(normalize(H*vec3(1., .5, 1.)), normalize(sun*vec3(1., .5, 1.))); float chip = smoothstep(.5, .53, s0*.6 + n0*.4)*smoothstep(5., 20., far); k += light*(smoothstep(.9966, .9972, gl)*.75*chip + smoothstep(.975, .98, gl)*.1)*(1. - dark)*shadow; // broken into chips, and none at your feet: one sheet of it is only a white screen
       float lap = slope.x*sun.x + slope.y*sun.z; k = mix(k, vec3(.72, .95, .88), .75*smoothstep(.04, .05, lap)*smoothstep(.11, .09, lap)*smoothstep(.3, .36, s0*.6 + n0*.4)); k *= 1. - .3*smoothstep(-.03, -.05, lap);
       float line = smoothstep(.62, .64, s0*.55 + n0*.5)*smoothstep(90., 20., far); k += vec3(.10, .17, .15)*line*(1. - dark*.6);
       // the edge of the fight
