@@ -212,6 +212,8 @@ const anubis: Style = {
 const SEK: P = { lean: 34, twist: 14, head: [-32, -12, 0], la: [40, 26, 0], lf: 66, ra: [10, 40, 0], rf: 70, lh: -10, rh: -10, lft: [.18, 0, .08], rft: [-.18, 0, .08], mv: [0, 0, -.15] };
 const sekhmet: Style = {
   guard: SEK,
+  // a cat that has already chosen: low on bent legs, claws up and open, weight rolling from paw to paw, the head quite still
+  idle: (t) => { const a = t / 150 * 2 * Math.PI, b = sin(a), c = sin(a - .8), d = sin(2 * a - .5); return { lean: 24 + 2 * d, twist: 16 + 4 * b, side: 3 * b, head: [-22 - 2 * d, -14 - 4 * b, -2 * b], la: [26 + 5 * c, 22 + 3 * d, 0], ra: [0 - 5 * c, 30 + 3 * d, 0], lf: 50 + 7 * c, rf: 62 - 7 * c, lh: -34, rh: -34, lft: [.15, 0, .07], rft: [-.15, 0, .07], mv: [0, .025 * b, -.1 - .012 * d] }; },
   // on all fours, or nearly: a bounding gallop, back bending and opening
   run: (p) => { const s = sin(p), c = cos(p); return { plant: 0, lean: 52, waist: [16 + 12 * s, 0, 0], head: [-66 - 8 * s, 0, 0], ll: [44 * s + 20, 34 + 40 * Math.max(0, c), 4], rl: [44 * sin(p - .7) + 20, 34 + 40 * Math.max(0, cos(p - .7)), 4], la: [54 - 56 * s, 14, 0], ra: [54 - 56 * sin(p - .6), 14, 0], lf: 30 + 20 * c, rf: 30 + 20 * c, mv: [0, 0, -.1 + .06 * Math.max(0, c)] }; },
   air: { plant: 0, lean: 30, waist: [14, 0, 0], ll: [80, 110, 14], rl: [40, 110, 14], la: [70, 50, 0], ra: [50, 60, 0], lf: 50, rf: 60, head: [-34, 0, 0] },
