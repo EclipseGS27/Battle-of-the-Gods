@@ -137,7 +137,9 @@ Nothing stops a Wrath except not being there.
 
 - Blocking is free. Hold it and nothing but a grab, a charged Heavy, a Super and a few specials gets through, from any side. You can still walk, slowly.
 - It never wears out. The answer to somebody who only blocks is the grab. In `npm run beginner`, a player who mostly blocks still loses to everybody.
-- The yellow bar pays for specials, dashes and the escape (60).
+- The yellow bar pays for specials and dashes.
+- **Combo breaker:** Dash after the second hit of a combo. Free, once a round (once a life in a Brawl). It throws the attacker back and both start again about five units apart. It does not work against a Super.
+- **Charged Heavy:** hard to land, so it pays: 25 Energy back, the next three hits do full damage, the combo may last longer, and a Dash out of it is free, always reaches them and slows the fight down for both.
 
 ### Combos *(built)*
 
@@ -148,14 +150,16 @@ Every combo has the same shape, so it can be learned once: **start, launch, air 
 | Start | Lights, a Heavy, a throw, a special, a charged Heavy | |
 | Launch | Heavy after a Light that landed | Once. A second one knocks them away, which makes it an ending |
 | Air string | Jump, Lights | The last one slams them down |
-| Slam | They bounce off the floor and stay helpless for a moment | Once in a combo |
+| Slam | They bounce low and slowly off the floor, for about a second. A special pressed early waits for the bounce | Once in a combo |
 | Ending | Lights, Heavy, a special, the Super, or a dash to keep going | Each blow after the slam holds them 16% less than the one before |
 
-What keeps it fair for the one being hit: every blow does 8% less than the one before (down to 20%), a big move used twice in one combo holds for 40% as long and does 60% of the damage, nobody is kept longer than about 2.3 seconds of movement, and the escape is there from the first blow. The best trials take under half a life. In computer fights the share of time a player is helpless went from 27 to 30%.
+What keeps it fair for the one being hit: every blow does 8% less than the one before (down to 20%), a big move used twice in one combo holds for 40% as long and does 60% of the damage, nobody is kept longer than about 2.4 seconds of movement (3.2 after a charged Heavy), and there is one combo breaker a round. The best trials take about half a life or less. In computer fights a player is helpless 32% of the time (30% before the longer bounce and the combo breaker).
+
+A press made too early in your own blow is kept until the blow can be left, so nothing is eaten.
 
 Where it comes from: Tekken 8 allows one [tornado](https://www.hotspawn.com/fgc/guides/tekken-8-beginner-series-how-to-juggle-combo) that keeps a juggle going before an ender; Killer Instinct's designer says long combos are a problem [when there is no way out](https://www.gamespot.com/features/fighting-games-symposium-2013-6411216/); 2XKO's director calls long stretches without control [undesirable](https://dashfight.com/news/2-xko-director-addresses-combo-lengths-and-touch-of-death-philosophy-6258). (Read as search excerpts, not in full.)
 
-**Combo trials:** ten for each god in `src/sim/trials.ts`. A test plays all 100 against all ten gods, also with every press three frames late.
+**Combo trials:** ten for each god in `src/sim/trials.ts`. A test plays all 100 against all ten gods, also with every press three and six frames late. The panel works out by itself where a player has to move toward the enemy (`walks`) and says so, and it waits for a key before the next trial.
 
 ### What players read
 
