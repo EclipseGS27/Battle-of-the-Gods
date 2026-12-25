@@ -4,15 +4,19 @@ import { B, type Fight, type Fighter, type Input } from './sim';
 
 export type Level = 'easy' | 'normal' | 'hard';
 /** slow: frames between decisions. sharp: how often it answers an attack well. */
-const LEVELS: Record<Level, { slow: number; sharp: number; push: number }> = { easy: { slow: 34, sharp: .08, push: .45 }, normal: { slow: 18, sharp: .3, push: .75 }, hard: { slow: 9, sharp: .62, push: .95 } };
+interface Skill { slow: number; sharp: number; push: number }
+const LEVELS: Record<Level, Skill> = { easy: { slow: 34, sharp: .08, push: .45 }, normal: { slow: 18, sharp: .3, push: .75 }, hard: { slow: 9, sharp: .62, push: .95 } };
+/** Any skill between and a little beyond the three: 0 is easy, 1 normal, 2 hard. */
+const between = (k: number): Skill => { const [a, b] = k < 1 ? [LEVELS.easy, LEVELS.normal] : [LEVELS.normal, LEVELS.hard], u = k < 1 ? k : k - 1, mix = (n: keyof Skill) => a[n] + (b[n] - a[n]) * u; return { slow: Math.max(6, mix('slow')), sharp: Math.min(.8, mix('sharp')), push: Math.min(1, mix('push')) }; };
 export class Bot {
+  private skill: Skill; private level: Level;
   private wait = 30; private plan = 0; private hold = 0; private wall = 0; private side = 1; private near = 1.6; private seen = -1; private seed: number;
-  constructor(readonly i: number, readonly level: Level, seed = 7) { this.seed = (seed * 7919 + i * 104729) >>> 0 || 1; }
+  constructor(readonly i: number, level: Level | number, seed = 7) { this.level = typeof level === 'string' ? level : level < .5 ? 'easy' : level < 1.5 ? 'normal' : 'hard'; this.skill = typeof level === 'string' ? LEVELS[level] : between(level); this.seed = (seed * 7919 + i * 104729) >>> 0 || 1; }
   private rnd() { this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0; return this.seed / 4294967296; }
   /** One of the three it can afford and that reaches this far, or nothing. */
   private miracle(f: Fighter, d: number) { const m = GODS[f.god].moves, ok = ([['m1', B.m1], ['m2', B.m2], ['m3', B.m3]] as const).filter(([k]) => m[k].cost! <= f.div && d >= (m[k].when?.[0] ?? 0) && d <= (m[k].when?.[1] ?? 9) && !(m[k].drink && f.thirst < 45 && f.hp > 700)); return ok.length ? ok[Math.floor(this.rnd() * ok.length)][1] : 0; }
   think(s: Fight): Input {
-    const f = s.fs[this.i], L = LEVELS[this.level], out: Input = { x: 0, z: 0, b: 0 }, g: Fighter | undefined = s.fs[f.target]; if (!g || f.act === 'dead') return out;
+    const f = s.fs[this.i], L = this.skill, out: Input = { x: 0, z: 0, b: 0 }, g: Fighter | undefined = s.fs[f.target]; if (!g || f.act === 'dead') return out;
     const me = GODS[f.god]; let dx = g.x - f.x, dz = g.z - f.z; const d = Math.max(.01, Math.sqrt(dx * dx + dz * dz)); dx /= d; dz /= d; const press = (b: number) => { if (s.tick % 2) out.b |= b; };
     if (this.hold > 0) { this.hold--; out.b |= B.heavy; out.x = dx; out.z = dz; return out; }
     if (f.act === 'held') { if (this.rnd() < L.sharp * .055) press(B.grab); return out; }
