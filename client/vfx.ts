@@ -65,6 +65,7 @@ function smokeMaterial() {
         // drawn, not misty: one flat light, one flat shadow and a dark edge, and it tears open as it goes
         float body = s.a*floor_, th = mix(.2, .66, k*k), a = smoothstep(th, th + .05, body)*min(1., tint.a*1.3), edge = 1. - smoothstep(th + .1, th + .16, body), lit = smoothstep(.40, .44, s.r + .25*s.b); vec3 c = tint.rgb*mix(vec3(.62, .6, .78), vec3(1.75, 1.68, 1.55), lit) + mix(.02, .1, lit), h = vec3(0.);
         c = mix(c, hot.rgb*1.15 + .12, smoothstep(.46, .5, s.g*(1. - k*.5))*min(1., hot.a)*.9); c = mix(c, tint.rgb*.1 + vec3(.012, .01, .02), edge*.92);
+        if (book == 4) c = mix(tint.rgb*mix(vec3(.5, .62, .7), vec3(1.05), lit), tint.rgb*.12, edge*.92);
         c = min(c, vec3(1.05)); if (a < .01) discard; gl_FragColor = vec4(c*a + h, a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
