@@ -165,6 +165,8 @@ export class Vfx {
   /** Fewer particles and no lamps of its own, for weaker machines. */
   lean(share: number, lamps: boolean) { this.share = share; this.lamps.forEach((x, i) => { x.l.visible = lamps || !i; }); }
   get clock() { return now.value; }
+  /** Another place, another moment: nothing that was built for the last one stays in the picture. Smoke and sparks thin out by themselves. */
+  clear() { for (const x of this.live) x.t = x.life; this.later = []; }
   after(s: number, f: () => void) { this.later.push({ t: now.value + s, f }); }
   smoke(book: Book, at: V3, o: Puff = {}) {
     const c = hdr(o.color ?? '#6a6460'), h = hdr(o.heat ?? '#000'), v = o.vel ?? v3(), life = (o.life ?? 1.2) * rnd(.88, 1.12), s = o.size ?? 1;

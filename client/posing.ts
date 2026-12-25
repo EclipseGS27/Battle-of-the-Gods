@@ -5,14 +5,14 @@
 // mv: whole body forward, to its left, and hips up or down. up: off the ground. pitch, spin, roll: the whole body turning about its middle.
 import type { Fit } from './fits';
 import type { MoveId } from '../src/sim/data';
-import type { Worn } from './motion';
+import type { Worn } from './motion'; import type { Act } from '../src/sim/sim';
 
 export interface P { lean?: number; twist?: number; side?: number; head?: number[]; waist?: number[]; la?: number[]; ra?: number[]; lf?: number; rf?: number; lh?: number; rh?: number; claw?: number; big?: number[]; ll?: number[]; rl?: number[]; lft?: number[]; rft?: number[]; plant?: number; mv?: number[]; up?: number; pitch?: number; spin?: number; roll?: number; w?: number[]; sq?: number; fury?: number; /** The hands, joint by joint: see HANDS. */ lq?: number[]; rq?: number[]; /** What is held, turned in the grip: swung in line with the fingers, tipped out of the palm, slid along its shaft (heights), gone (1). */ lw?: number[]; rw?: number[]; /** Recorded movement worn over all this: see moves.ts. */ motion?: Worn; /** Which way arms and weapon give way here: see fits.ts. */ fit?: Fit }
 /** index, middle, ring, little finger closed; spread; thumb across; thumb bent; claw */
 export const HANDS = { rest: [.16, .27, .34, .42, .3, .3, .25, .1], grip: [.86, .9, .93, .98, .02, .95, .55, 0], fist: [1, 1, 1, 1, 0, 1, .95, 0], open: [0, 0, .02, .04, 1, .1, 0, 0], flat: [.04, .04, .05, .07, .05, .25, .15, 0], claw: [.5, .48, .5, .55, .9, .35, .45, .75], point: [.02, .92, .97, 1, 0, .9, .8, 0], hold: [.34, .36, .38, .42, .7, .55, .3, .4], bless: [.05, .08, .8, .9, .1, .7, .7, 0] } satisfies Record<string, number[]>;
 export type Way = 's' | 'snap' | 'pop' | 'line';
 export type Key = [number, P, Way?];
-const WAYS: Record<Way, (u: number) => number> = { s: (u) => u * u * (3 - 2 * u), snap: (u) => u ** 3, pop: (u) => 1 - (1 - u) ** 3, line: (u) => u };
+export const WAYS: Record<Way, (u: number) => number> = { s: (u) => u * u * (3 - 2 * u), snap: (u) => u ** 3, pop: (u) => 1 - (1 - u) ** 3, line: (u) => u };
 const BASE: Partial<Record<keyof P, number>> = { sq: 1, plant: 1 };
 const { sin, cos, max, min, PI } = Math;
 export function blend(a: P, b: P, u: number): P {
@@ -25,7 +25,9 @@ export const mirror = (p: P): P => ({ ...p, twist: -(p.twist ?? 0), side: -(p.si
 
 /** Not part of the fight: walking on, and what the winner does. */
 export type Show = 'enter' | 'win';
-export interface Style { /** How it stands ready. */ guard: P; /** The same, alive: t counts frames and comes round after `still` in moves.ts. */ idle?: (t: number) => P; run: (p: number) => P; air: P; dash: P; aegis: P; /** Behind a block: smaller, and heavier on its feet. */ block: P; charge: P; /** Wind-up, blow, and for some what follows. */ moves: Partial<Record<MoveId, [P, P, P?]>>; custom?: Partial<Record<MoveId | Show, Key[]>> }
+/** What the cinematic of a Super has somebody do: any act of the fight, one of the shows, or the god's own long scene (film.ts). */
+export type Part = Act | Show | 'scene';
+export interface Style { /** How it stands ready. */ guard: P; /** The same, alive: t counts frames and comes round after `still` in moves.ts. */ idle?: (t: number) => P; run: (p: number) => P; air: P; dash: P; aegis: P; /** Behind a block: smaller, and heavier on its feet. */ block: P; charge: P; /** Wind-up, blow, and for some what follows. */ moves: Partial<Record<MoveId, [P, P, P?]>>; custom?: Partial<Record<MoveId | Show | 'scene', Key[]>> }
 export const legs = (p: number, o: { thigh: number; knee: number; lean: number; arm: number; bob: number }): P => { const s = sin(p), l = (q: number) => [o.thigh * sin(q) + 8, 12 + o.knee * max(0, cos(q - .35)), 0]; return { plant: 0, lean: o.lean, twist: -9 * s, waist: [o.lean * .35, 7 * s, 3 * cos(p)], head: [-o.lean * .9, 3 * s, 0], ll: l(p), rl: l(p + PI), la: [-o.arm * s, 10, 0], ra: [o.arm * s, 10, 0], lf: 34 - 20 * s, rf: 34 + 20 * s, mv: [0, 0, -.03 + o.bob * Math.abs(cos(p))] }; };
 /** A stride made from the feet up: each foot lands ahead, stays on its spot while the body passes over it, and is carried forward again. p: where in the stride (one turn is two steps).
  * reach: how far before and behind the hips a foot stands, in heights. stand: how much of the stride it is down. lift: how high it is carried. out: aside. off: when the right foot follows the left (.5 a walk, .1 a bound). toe: how far the heel comes up behind. */
