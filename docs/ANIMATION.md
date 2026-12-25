@@ -23,7 +23,9 @@ A library run is a human jogging, whoever wears it, so gods whose body or temper
 
 | God | Looked at | What was taken | So here |
 |---|---|---|---|
-| Cthulhu | [Potemkin](https://www.dustloop.com/w/GGACR/Potemkin), walking | The body sinks deep onto each step and is heaved over it; the arms hang ahead and swing late | He wades: slow, huge steps, the head low, the claws dragging behind the shoulders |
+| Cthulhu | [Potemkin](https://www.dustloop.com/w/GGACR/Potemkin), walking, then what looked wrong on him: arms held out, heels kicked up, a bobbing squat and flapping wings are all comic signs | Mass shows in what does not move | He stalks: level and upright, wings folded round him like a cloak, claws hanging by the thighs, feet barely off the ground. Only the shoulders roll |
+| Ithaqua | His own fight: three jumps, two dashes in the air | He belongs above the ground | He hangs a hand over it, toes trailing, long arms drifting; now and then the head snaps round |
+| Sekhmet | A cat about to spring (her weapons are gone) | Stillness in the head, weight rolling from paw to paw | Low, open claws up in front |
 | Janus | [A.B.A](https://www.dustloop.com/w/GGACR/A.B.A), who fights with a giant key, standing and running | The key stands upright beside her at rest and rides on the shoulder in long leaps | The key is his cane at rest and lies over his shoulder when he runs |
 | Anubis | [Slayer](https://www.dustloop.com/w/GGST/Slayer), standing and walking | Dead upright, composed, nothing bounces | A judge at a funeral: level head, long even stride, one hand behind his back |
 | Nyarlathotep | How goats gallop: both hind legs work together as springs | Hocks stay bent, the hooves land almost together, the back folds and opens | He bounds, never strides; standing, he paws the ground and jerks as if on strings |

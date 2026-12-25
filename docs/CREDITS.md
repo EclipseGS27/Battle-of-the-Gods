@@ -7,7 +7,7 @@
 | `battle.mp3` | Elder Front |
 | Drawings of the gods in `art/gods/` | Made by the owner of this game with ChatGPT |
 | Portraits of the six gods in `client/public/models` | Cut from the same drawings |
-| Their weapons (`*-weapon.glb`, shield, claw, ring) | Swelled from the outline of those drawings by our own `tools/sculpt/arms.py` |
+| Their weapons (`*-weapon.glb`, shield) | Swelled from the outline of those drawings by our own `tools/sculpt/arms.py` |
 | Shapes and paint of Poseidon, Sekhmet, Janus and Mars, and the legionary (`Legionary.glb`) | Made with the Meshy API and the owner's own account, from the drawings in `art/gods/`. Skeleton, cape and fitting by our own `tools/sculpt/wear.py` and `tools/sculpt/legionary.py` |
 | `MARS-CAPE-FRONT`, `MARS-CAPE-BACK`, `LEGIONARY-FRONT` in `art/gods/` | Drawn over the owner's Mars drawings with Meshy's picture editor: the cape pinned to the shoulders, the crest cut short, a soldier to match |
 | Models of Zeus and Anubis (and the skeletons the other four took over) | Shapes made from those drawings with [TripoSG](https://github.com/VAST-AI-Research/TripoSG) (MIT licence), run on our own machine. Fitting, paint, skeleton and Idle by our own code in `tools/sculpt` |
