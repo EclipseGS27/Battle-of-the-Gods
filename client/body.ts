@@ -1,6 +1,5 @@
 // A god on screen: the model from Elder Front, drawn like a comic (hard light and dark, inked edge), and posed by hand from poses.ts.
-// Every joint chases its pose on its own spring, hips first and hands last. During a move the body is redrawn thirty times a second
-// while the world runs at sixty: held poses read stronger than smooth ones.
+// Every joint chases its pose on its own spring, hips first and hands last, and is drawn anew on every frame.
 import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { blobs, loader } from './gltf'; import { legion } from './forms';
@@ -101,7 +100,7 @@ const LEGS = ['L', 'R'] as const;
 const HOCKS = new Set(['Cthulhu', 'Nyarlathotep']);
 export class Body {
   private grip = new Set<string>(); private palms = new Map<string, Palm>(); private arms: { o: THREE.Object3D; spec: Held; at: THREE.Vector3; q: THREE.Quaternion; p?: Palm; s: string }[] = []; root = new THREE.Group(); private model: THREE.Object3D; private mixer: THREE.AnimationMixer; private idle?: THREE.AnimationAction; private bones = new Map<string, THREE.Object3D>(); private drags: Drag[] = [];
-  private base = new Map<THREE.Object3D, THREE.Quaternion>(); private hip?: THREE.Object3D; private hipAt = new THREE.Vector3(); private state = new Map<string, { x: number[]; v: number[] }>(); private owed = 0; private high = 0; private wheel = 0; readonly legs: boolean; private chase = new Map<string, { q: THREE.Quaternion; v: THREE.Vector3 }>(); k = { arms: 0, legs: 0, trunk: 0, aim: 0, two: 0 }; private fa = frame(); private fb = frame(); private worn = false; readonly settle: Settle; /** Settles this very moment once more: for fit.ts. */ again = () => {}; private leg = .45; /** For measuring: leaves things where the pose puts them. */ raw = false;
+  private base = new Map<THREE.Object3D, THREE.Quaternion>(); private hip?: THREE.Object3D; private hipAt = new THREE.Vector3(); private state = new Map<string, { x: number[]; v: number[] }>(); private high = 0; private wheel = 0; readonly legs: boolean; private chase = new Map<string, { q: THREE.Quaternion; v: THREE.Vector3 }>(); k = { arms: 0, right: 0, legs: 0, trunk: 0, aim: 0, two: 0 }; private fa = frame(); private fb = frame(); private worn = false; readonly settle: Settle; /** Settles this very moment once more: for fit.ts. */ again = () => {}; private leg = .45; /** For measuring: leaves things where the pose puts them. */ raw = false;
   skin: Skin; private metal!: Skin;
   /** Janus: gold and bright with the young face, violet and dark with the old one, key and all. k: 0 young, 1 old. */
   mood(k: number) { const mix = (a: number[], b: number[], c: THREE.Color) => c.setRGB(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k); mix([.47, .42, .32], [.23, .17, .44], this.skin.grade.value); mix([.6, .42, .12], [.52, .16, 1], this.skin.tint.value); mix([.62, .5, .26], [.2, .1, .5], this.metal.grade.value); this.skin.ember.value.copy(this.skin.tint.value); }
@@ -128,13 +127,13 @@ export class Body {
   /** For pictures: cloth hangs where the bones are now. */
   settleCloth() { for (const d of this.drags) { d.reset(); d.tick(1e-3, 21, .34); } }
   /** Stand still at once, without the springs swinging there. */
-  reset() { this.state.clear(); this.chase.clear(); this.worn = false; this.settle.forget(); this.act = ''; this.gap.length = 0; this.shown = this.still = null; for (const d of this.drags) d.reset(); }
+  reset() { this.state.clear(); this.chase.clear(); this.worn = false; this.settle.forget(); this.act = ''; this.gap.length = 0; this.shown = null; for (const d of this.drags) d.reset(); }
   // --- from one move to the next. Every move is played exactly as it was worked out beforehand, from standing still or from the air, whatever came before it: only so is
   // it known that nothing goes through anything. What the last picture had different is laid over it, moving on as it was moving, and is gone in a tenth of a second.
-  private still: Float32Array | null = null; private act = ''; private at = 0; private shown: Float32Array | null = null; private going: Float32Array | null = null; private gap: { i: number; x: THREE.Vector3; v: THREE.Vector3; q: boolean }[] = []; private since = 0; private parts: { o: THREE.Object3D; p: boolean }[] = [];
+  private act = ''; private at = 0; private shown: Float32Array | null = null; private going: Float32Array | null = null; private gap: { i: number; x: THREE.Vector3; v: THREE.Vector3; q: boolean }[] = []; private since = 0; private parts: { o: THREE.Object3D; p: boolean }[] = [];
   /** Standing still or in the air for most, and for the rest the move it follows in a real fight, broken off when people break it off. */
   private home(act: string): Home { const all = this.a.homes ??= {}, from = BEFORE[act], key = from ? act : /^(a1|air|dive)$/.test(act) ? 'air' : 'idle'; if (all[key]) return all[key];
-    const b = new Body(this.a, this.tall, '#fff', true), f = { ...new Fight('war', [this.a.name as GodId, 'Cthulhu']).fs[0] }; b.raw = true; if (from) { b.set(this.home(from[0])); f.act = from[0] as typeof f.act; for (let t = 0; t < from[1]; t++) { f.t = t; b.tick(1 / 60, pose(f, t, 0, 0, 0), false); } } else { f.act = key as typeof f.act; f.t = 0; for (let i = 0; i < 24; i++) b.tick(1 / 60, pose(f, 0, 0, 0, 0), false); }
+    const b = new Body(this.a, this.tall, '#fff', true), f = { ...new Fight('war', [this.a.name as GodId, 'Cthulhu']).fs[0] }; b.raw = true; if (from) { b.set(this.home(from[0])); f.act = from[0] as typeof f.act; for (let t = 0; t < from[1]; t++) { f.t = t; b.tick(1 / 60, pose(f, t, 0, 0, 0)); } } else { f.act = key as typeof f.act; f.t = 0; for (let i = 0; i < 24; i++) b.tick(1 / 60, pose(f, 0, 0, 0, 0)); }
     return all[key] = { state: [...b.state], chase: [...b.chase], k: { ...b.k }, aimed: b.aimed.toArray(), slide: b.slide, worn: b.worn }; }
   /** For fit.ts and clip.ts: the move alone, without what is left of the one before. */
 
@@ -162,8 +161,7 @@ export class Body {
   }
   /** Where the weapon in this hand is: 1 its head, -1 its foot. */
   tip(s: 'L' | 'R', end = 1, out = new THREE.Vector3()) { const h = this.arms.find((x) => x.s === s && x.spec.grip); if (!h) return this.bone(`${s}_Hand`, .06, out); const g = (h.o as THREE.Mesh).geometry; if (!g.boundingBox) g.computeBoundingBox(); return h.o.localToWorld(out.set(0, end > 0 ? g.boundingBox!.max.y * end : -g.boundingBox!.min.y * end, 0)); }
-  /** stiff: show a new picture on every second frame only. */
-  tick(dt: number, p: P, stiff: boolean) {
+  tick(dt: number, p: P) {
     const k = this.skin; k.time.value += dt; k.flash.value = Math.max(0, k.flash.value - dt * 7); dt = Math.min(.1, dt); if (!dt) return;
     const F_ = p.fit, fresh = !!F_ && (this.act !== '' || !this.pure) && (F_.act !== this.act || F_.t < this.at - 2); if (fresh) { this.set(this.home(F_!.act.replace(/\d$/, (d) => (F_!.act.startsWith('hurt') ? '' : d)))); this.settle.begin(F_!.key); } const real = dt;
     // joints go by the move's own clock, not by the wall's: a blow that stops for a moment, or a slow machine, must not leave a weapon behind the place it was tried in
@@ -184,10 +182,19 @@ export class Body {
     const drop = mv[2]; if (this.hip?.parent) { const up = this.a.rest.get('Hip'); if (up) this.hip.position.add(c.set(0, drop, 0).applyQuaternion(down.copy(up).invert())); }
     this.root.updateMatrixWorld(true); const M_ = p.motion; this.wear(M_, dt); const k_ = this.k.legs, pl = (M_?.air ? 0 : k_) + (1 - k_) * (p.plant ?? 1); if (this.legs && pl > .01) this.plant(p, dt, pl); this.hold(p, dt);
     this.settle.lead(p.fit, dt); this.again = () => this.settle.tick(T, (p.up ?? 0) < -.02 || p.pitch ? null : this.root.position.y, this.root.quaternion, (i, back) => this.seat(i, back), () => this.second()); if (!this.raw) this.again(); else for (const i of this.settle.items) if (i.shield) { this.seat(i, false); this.put(i); }
-    if (!this.pure) this.carry(real, fresh);
-    // a blow is drawn on every second frame only, but moves on every one: stepping two at once would swing a weapon somewhere it was never tried
-    this.owed += real; if (stiff && this.still && this.owed < 1 / 30 - .002) { const s = this.still; this.parts.forEach(({ o, p }, i) => { o.quaternion.fromArray(s, i * 7); if (p) o.position.fromArray(s, i * 7 + 4); }); this.root.updateMatrixWorld(true); } else { this.owed = 0; this.still = stiff ? this.snap() : null; }
+    this.flesh(p); if (!this.pure) this.carry(real, fresh);
     const high = p.up ?? 0; if (Math.abs(high - this.high) > .7) for (const d of this.drags) d.reset(); this.high = high; /* put somewhere else, not moved there: cloth must not stretch across the gap */ for (const d of this.drags) d.tick(real, 21, .34);
+  }
+  /** What a skeleton of single bones cannot do: a turning hand takes the forearm with it, half as far, instead of wringing the wrist; and a foot rolls over its toes, which stay on the ground until they leave it. */
+  private flesh(p: P) {
+    const T = this.tall, turned = new THREE.Quaternion(), wr = new THREE.Quaternion(), pq = new THREE.Quaternion(), ax = new THREE.Vector3();
+    for (const s of LEGS) { const fore = this.bones.get(`${s}_Forearm`), hand = this.bones.get(`${s}_Hand`), rest = hand && this.base.get(hand);
+      if (fore && hand && rest) { ax.copy(hand.position).normalize(); turned.copy(hand.quaternion).multiply(wr.copy(rest).invert()); let a = 2 * Math.atan2(turned.x * ax.x + turned.y * ax.y + turned.z * ax.z, turned.w); if (a > Math.PI) a -= 2 * Math.PI; if (a < -Math.PI) a += 2 * Math.PI; a *= Math.min(1, Math.max(0, (Math.PI - Math.abs(a)) / .7)); // a hand turned all the way round could be either way: then the forearm stays out of it
+        const t1 = this.bones.get(`${s}_ForearmTwist01`), t2 = this.bones.get(`${s}_ForearmTwist02`); if (t1) { t1.quaternion.premultiply(wr.setFromAxisAngle(ax, a * .35)); t2?.quaternion.premultiply(wr.setFromAxisAngle(ax, a * .35)); } else if (!this.arms.some((h) => h.spec.joint === `${s}_Forearm`)) { fore.quaternion.multiply(wr.setFromAxisAngle(ax, a * .5)); hand.quaternion.premultiply(wr.invert()); } }
+      const foot = this.bones.get(`${s}_Foot`), toe = this.bones.get(`${s}_ToeBase`), f0 = this.a.at.get(`${s}_Foot`), t0 = this.a.at.get(`${s}_ToeBase`); if (!foot || !toe || !f0 || !t0 || HOCKS.has(this.a.name) || p.pitch) continue;
+      const F = foot.getWorldPosition(new THREE.Vector3()), B = toe.getWorldPosition(new THREE.Vector3()), dir = B.clone().sub(F).normalize(), down0 = Math.asin((f0.y - t0.y) / f0.distanceTo(t0)), dip = Math.asin(Math.max(-1, Math.min(1, -dir.y))) - down0, near = 1 - Math.min(1, Math.max(0, (B.y - this.root.position.y - t0.y * T) / (.07 * T))); if (dip < .02 || near <= 0) continue;
+      ax.set(dir.z, 0, -dir.x).normalize(); foot.getWorldQuaternion(pq); toe.quaternion.premultiply(pq.clone().invert().multiply(wr.setFromAxisAngle(ax, -Math.min(.9, dip) * near)).multiply(pq)); }
+    this.root.updateMatrixWorld(true);
   }
   /** Feet stay where they were put while the hips move: two bones bent to reach a spot on the ground. */
   private plant(p: P, dt: number, k: number) {
@@ -200,12 +207,12 @@ export class Body {
       by(th, new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(F.sub(A).normalize(), goal.sub(A).normalize()), k)); ft.parent!.getWorldQuaternion(pq); ft.quaternion.slerp(pq.invert().multiply(foot), k * .8); ft.updateMatrixWorld(true);
     }
   }
-  private step(s: string, y: number) { const o = s === 'L' ? 3 : 6, f = this.fa.p; return new THREE.Vector3(f[o] * this.leg, y + Math.max(0, f[o + 1]) * this.leg, f[o + 2] * this.leg); }
+  private step(s: string, y: number) { const o = s === 'L' ? 3 : 6, f = this.fa.p, l = this.leg * (HOCKS.has(this.a.name) ? 1.35 : 1); return new THREE.Vector3(f[o] * this.leg, y + Math.max(0, f[o + 1]) * l, f[o + 2] * l); } // a hoofed leg goes further than its ankle says
   /** Puts recorded movement on: every joint chases it on a spring of its own, so a cut from one clip to the next is a swing, not a jump. */
   private wear(m: Worn | undefined, dt: number) {
-    const w = this.k, go = (k: 'arms' | 'legs' | 'trunk', to: number, r: number) => { w[k] += (to - w[k]) * (1 - Math.exp(-dt * r)); if (to === 0 && w[k] < .004) w[k] = 0; if (to === 1 && w[k] > .996) w[k] = 1; }, F = this.fa;
-    if (m && sample(m.a, F)) { if (m.b && m.u && sample(m.b, this.fb)) { const u = m.u, q = F.q, z = this.fb.q; for (let i = 0; i < 60; i += 4) { q1.fromArray(q, i).slerp(q2.fromArray(z, i), u).toArray(q, i); } for (let i = 0; i < 9; i++) F.p[i] += (this.fb.p[i] - F.p[i]) * u; } const c = m.loose ? 1 : 0; for (let i = 2; i >= 0; i--) { F.p[i * 3] -= F.p[0] * c; F.p[i * 3 + 2] -= F.p[2] * c; } if (m.low) { F.p[1] -= m.low; } const s = this.spring('stride', 'stride', [...F.p], dt); for (let i = 0; i < 9; i++) F.p[i] = s[i]; const first = !this.worn; this.worn = true; for (const k of ['arms', 'legs', 'trunk'] as const) { go(k, m[k] ?? 1, first ? 1e4 : 30); } } else { this.worn = false; for (const k of ['arms', 'legs', 'trunk'] as const) go(k, 0, 24); }
-    if (!w.arms && !w.legs && !w.trunk) { this.chase.clear(); return; } const M = this.model, base = M.getWorldQuaternion(new THREE.Quaternion()), T = this.tall, hip = this.hip;
+    const w = this.k, go = (k: 'arms' | 'right' | 'legs' | 'trunk', to: number, r: number) => { w[k] += (to - w[k]) * (1 - Math.exp(-dt * r)); if (to === 0 && w[k] < .004) w[k] = 0; if (to === 1 && w[k] > .996) w[k] = 1; }, F = this.fa;
+    if (m && sample(m.a, F)) { if (m.b && m.u && sample(m.b, this.fb)) { const u = m.u, q = F.q, z = this.fb.q; for (let i = 0; i < 60; i += 4) { q1.fromArray(q, i).slerp(q2.fromArray(z, i), u).toArray(q, i); } for (let i = 0; i < 9; i++) F.p[i] += (this.fb.p[i] - F.p[i]) * u; } const c = m.loose ? 1 : 0; for (let i = 2; i >= 0; i--) { F.p[i * 3] -= F.p[0] * c; F.p[i * 3 + 2] -= F.p[2] * c; } if (m.low) { F.p[1] -= m.low; } const s = this.spring('stride', 'stride', [...F.p], dt); for (let i = 0; i < 9; i++) F.p[i] = s[i]; const first = !this.worn; this.worn = true; for (const k of ['arms', 'legs', 'trunk'] as const) { go(k, m[k] ?? 1, first ? 1e4 : 30); } go('right', (m.arms ?? 1) * (m.right ?? 1), first ? 1e4 : 30); } else { this.worn = false; for (const k of ['arms', 'right', 'legs', 'trunk'] as const) go(k, 0, 24); }
+    if (!w.arms && !w.right && !w.legs && !w.trunk) { this.chase.clear(); return; } const M = this.model, base = M.getWorldQuaternion(new THREE.Quaternion()), T = this.tall, hip = this.hip;
     if (hip?.parent && this.legs && w.legs && !m?.air) { const at = this.a.at.get('Hip')!, foot = this.a.at.get('L_Foot')!.y, g = new THREE.Vector3(F.p[0] * this.leg, foot + F.p[1] * this.leg, F.p[2] * this.leg), o = hip.getWorldPosition(new THREE.Vector3()); g.applyMatrix4(M.matrixWorld); o.lerp(g, w.legs); hip.position.copy(hip.parent.worldToLocal(o)); hip.updateMatrixWorld(true); void at; }
     const turn = (bone: string, j: number, kind: string, k: number, dir?: [string, THREE.Vector3], j2 = -1, u = 0) => { const b = this.bones.get(bone), own = this.a.own.get(bone); if (!b || !own) return;
       const g = new THREE.Quaternion().fromArray(F.q, j * 4); if (j2 >= 0) g.slerp(q2.fromArray(F.q, j2 * 4), u); let s = this.chase.get(bone); if (!s) { s = { q: g.clone(), v: new THREE.Vector3() }; this.chase.set(bone, s); } const [f, z] = CHASE[kind];
@@ -214,8 +221,8 @@ export class Body {
       const to = base.clone().multiply(s.q).multiply(A).multiply(own), wq = b.getWorldQuaternion(new THREE.Quaternion()).slerp(to, k), pq = b.parent!.getWorldQuaternion(new THREE.Quaternion()); b.quaternion.copy(pq.invert().multiply(wq)); b.updateMatrixWorld(true); };
     const X = new THREE.Vector3(1, 0, 0), X_ = new THREE.Vector3(-1, 0, 0), Y_ = new THREE.Vector3(0, -1, 0), t = w.trunk;
     turn('Hip', 0, 'hip', Math.max(t, w.legs) * (this.legs ? 1 : .5)); turn('Waist', 0, 'trunk', t, undefined, 1, .3); turn('Spine01', 0, 'trunk', t, undefined, 1, .65); turn('Spine02', 1, 'trunk', t); turn('NeckTwist01', 1, 'head', t, undefined, 2, .5); turn('Head', 2, 'head', t * .85); if (m?.head && t) { const b = this.bones.get('Head')!, pq = b.parent!.getWorldQuaternion(new THREE.Quaternion()), up = new THREE.Vector3(0, 1, 0).applyQuaternion(base); b.quaternion.premultiply(pq.clone().invert().multiply(q1.setFromAxisAngle(up, m.head * D * t)).multiply(pq)); b.updateMatrixWorld(true); }
-    for (const s of LEGS) { const o = s === 'L' ? 3 : 9, d = s === 'L' ? X : X_; const lift = e3.copy(d).applyQuaternion(q1.fromArray(F.q, o * 4)).y, cl = this.bones.get(`${s}_Clavicle`); if (cl && w.arms) { const pq = cl.parent!.getWorldQuaternion(new THREE.Quaternion()), ax = new THREE.Vector3(0, 0, s === 'L' ? 1 : -1).applyQuaternion(this.bones.get('Spine02')!.getWorldQuaternion(new THREE.Quaternion()).multiply(this.a.own.get('Spine02')!.clone().invert())), lf = this.spring(`clav${s}`, 'Upperarm', [Math.max(-4, lift * 24)], dt)[0] * w.arms; cl.quaternion.premultiply(pq.clone().invert().multiply(q1.setFromAxisAngle(ax, lf * D)).multiply(pq)); cl.updateMatrixWorld(true); }
-      const end = this.bones.has(`${s}_Hand`) ? `${s}_Hand` : ''; turn(`${s}_Upperarm`, o, 'arm', w.arms, [`${s}_Upperarm>${s}_Forearm`, d]); if (end) { turn(`${s}_Forearm`, o + 1, 'fore', w.arms, [`${s}_Forearm>${end}`, d]); turn(end, o + 2, 'hand', w.arms, [`${s}_Forearm>${end}`, d]); }
+    for (const s of LEGS) { const o = s === 'L' ? 3 : 9, d = s === 'L' ? X : X_, arm = s === 'L' ? w.arms : w.right; const lift = e3.copy(d).applyQuaternion(q1.fromArray(F.q, o * 4)).y, cl = this.bones.get(`${s}_Clavicle`); if (cl && arm) { const pq = cl.parent!.getWorldQuaternion(new THREE.Quaternion()), ax = new THREE.Vector3(0, 0, s === 'L' ? 1 : -1).applyQuaternion(this.bones.get('Spine02')!.getWorldQuaternion(new THREE.Quaternion()).multiply(this.a.own.get('Spine02')!.clone().invert())), lf = this.spring(`clav${s}`, 'Upperarm', [Math.max(-4, lift * 24)], dt)[0] * arm; cl.quaternion.premultiply(pq.clone().invert().multiply(q1.setFromAxisAngle(ax, lf * D)).multiply(pq)); cl.updateMatrixWorld(true); }
+      const end = this.bones.has(`${s}_Hand`) ? `${s}_Hand` : ''; turn(`${s}_Upperarm`, o, 'arm', arm, [`${s}_Upperarm>${s}_Forearm`, d]); if (end) { turn(`${s}_Forearm`, o + 1, 'fore', arm, [`${s}_Forearm>${end}`, d]); turn(end, o + 2, 'hand', arm, [`${s}_Forearm>${end}`, d]); }
       if (this.legs) { const own = HOCKS.has(this.a.name); turn(`${s}_Thigh`, o + 3, 'leg', w.legs, own ? undefined : [`${s}_Thigh>${s}_Calf`, Y_]); turn(`${s}_Calf`, o + 4, 'leg', w.legs, own ? undefined : [`${s}_Calf>${s}_Foot`, Y_]); turn(`${s}_Foot`, o + 5, 'foot', w.legs); } }
   }
   /** Points the weapon where the pose says, hand first and grip for the rest; the second hand finds the shaft. */
