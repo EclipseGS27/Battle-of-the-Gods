@@ -9,7 +9,7 @@ const { min, max, sin, cos, PI, floor, hypot } = Math, lerp = (a: number, b: num
 interface Thing { o: THREE.Object3D; tick: (e: Ent, t: number) => void; go?: (e: Ent) => void; warn?: { m: THREE.Mesh } }
 /** What the stage lends. */
 export interface Set_ { s: Fight; v: Vfx; arena: Arena; scene: THREE.Scene; hue: Record<GodId, { c: string; e: string; dark: string; smoke: string }>; seen: { b: Body; at: V3; was: V3; yaw: number }[]; things: Map<number, Thing>; miracles: Miracles; yaw: number; gaze: number; punch: number;
-  loose(id: number, k: ShotKind, o: number, x: number, z: number, S?: Kind): void; finish(e: Extract<Ev, { k: 'end' }>): void; wind(i: number, life: number): void; ice(p: V3, r: number): void; beam(p: V3, c: string, r: number, life: number): void; pan(x: number, z: number): number }
+  loose(id: number, k: ShotKind, o: number, x: number, z: number, S?: Kind): void; finish(e: Extract<Ev, { k: 'end' }>): void; wind(i: number, life: number): void; ice(p: V3, r: number): void; beam(p: V3, c: string, r: number, life: number, edge?: string): void; pan(x: number, z: number): number }
 /** What a film can call for. Places are forward (from the one who strikes to the one struck), up, and towards the camera's usual side, in metres. */
 export class Crew {
   constructor(readonly h: Set_, readonly c: Scene, readonly O: V3, readonly F: V3, readonly S: V3, private props: Ent[]) { this.god = h.s.fs[c.a].god; this.hue = h.hue[this.god]; this.v = h.v; }
@@ -53,7 +53,7 @@ export class Cinema {
   /** A blow of it: the same moment as the damage. */
   private land(k: number, last: boolean) {
     const C = this.crew!, { v } = this.h, w = min(1, .35 + k * .65), p = C.who('v'), to = p.clone().sub(C.who('a')).setY(0).normalize().setY(.3), b = this.h.seen[C.index('v')].b; b.skin.flash.value = (.4 + .4 * w) * prefs.flash; v.spark(p, to, 1.6 + 2 * w, C.hue.c, C.hue.e, .2 + .1 * w); v.splash(p, to, 1.6 + 2.6 * w, C.hue.c, C.hue.e, .3 + .15 * w); v.sparks(p, { n: floor(24 + 60 * w), color: C.hue.c, speed: 7 + 9 * w, dir: to, spread: .9, life: .5, stretch: 1.8 }); v.light(p, C.hue.c, 12 + 22 * w, .3); v.quake(.25 + .6 * w); this.h.punch = max(this.h.punch, .3 + .6 * w); this.hold = floor(3 + 5 * w); this.shake = .05 + .1 * w;
-    play('fist', .7 + .3 * w, 1.1 - .3 * w); play(w > .6 ? 'crunch' : 'ribs', .3 + .4 * w, 1.05 - .2 * w); if (w > .55) play('boom', .3 + .4 * w, 1.2 - .4 * w); if (last) { v.impact = 1; v.ripple(p, 5, 1.8); this.h.arena.flash(.7); }
+    play('fist', .7 + .3 * w, 1.1 - .3 * w); play(w > .6 ? 'crunch' : 'ribs', .3 + .4 * w, 1.05 - .2 * w); if (w > .55) play('boom', .3 + .4 * w, 1.2 - .4 * w); if (last) { v.impact = 1; v.ink = 1; v.ripple(p, 5, 1.8); this.h.arena.flash(.7); }
   }
   /** Draws this moment of it, if one is on. false: there is none, and the fight is to be drawn as always. */
   frame(dt: number, alpha: number): boolean {

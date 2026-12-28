@@ -8,7 +8,7 @@ import { prefs } from './prefs';
 export type V3 = THREE.Vector3;
 export const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const rnd = (a = 1, b?: number) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a));
-const hdr = (c: string, k = 1) => new THREE.Color(c).multiplyScalar(k);
+export const hdr = (c: string, k = 1) => new THREE.Color(c).multiplyScalar(k);
 const NONE = () => {};
 const sheets = new Map<string, THREE.Texture>();
 export const preloadSheets = (names: string[]) => { for (const n of names) if (!sheets.has(n)) { const t = new THREE.TextureLoader().load(`./tn/${n}.webp`); t.colorSpace = THREE.SRGBColorSpace; sheets.set(n, t); } };
@@ -122,7 +122,7 @@ function bitMaterial(kind: Bit) {
 interface Live { o: THREE.Object3D; t: number; life: number; tick?: (t: number, k: number) => void; end?: () => void }
 const NOISE = `uniform sampler2D grain; float fog(vec2 p){ return texture2D(grain, p).r; } `;
 const flatVert = 'varying vec2 v; void main(){ v = uv*2. - 1.; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }';
-const PREMUL = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, toneMapped: false } as const;
+export const PREMUL = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, toneMapped: false } as const;
 export type Ground = 'crack' | 'frost' | 'void' | 'water' | 'sigil' | 'gore';
 const GROUNDS: Ground[] = ['crack', 'frost', 'void', 'water', 'sigil', 'gore'];
 const groundFrag = `varying vec2 v; uniform float k, t, seed; uniform vec3 color; uniform int kind; ${NOISE}
@@ -131,7 +131,9 @@ const groundFrag = `varying vec2 v; uniform float k, t, seed; uniform vec3 color
   void main(){ float r = length(v), a = atan(v.y, v.x), pop = 1. - pow(1. - min(1., t/.16), 3.), cool = exp(-2.6*t), out_ = smoothstep(1., .62, k); vec3 c = vec3(0.); float A = 0.; float n = fog(v*.6 + seed), n2 = fog(v*1.7 - seed);
     if (kind == 0 || kind == 5) {
       float N = 13.; vec3 q = cells(vec2(log(r + .05)*2.3 + (n - .5)*1.6, (a/6.2832 + .5)*N + (n2 - .5)*1.1), N); float reach = pop*(.62 + .36*q.z), in_ = smoothstep(reach, reach - .1, r), w = mix(.2, .015, smoothstep(0., reach, r))*(1. - .5*k); float slit = smoothstep(w, w*.35, q.y)*in_;
-      float dent = smoothstep(.34*pop, 0., r); A = max(slit, dent*.55 + .3*in_*(1. - r)*n2)*out_; c = vec3(.012, .01, .01)*A; float heart = smoothstep(w*.6, 0., q.y)*in_; c += color*heart*(3.4*cool + .35*out_)*(1. - .55*r)*(.7 + .6*n2)*out_ + color*exp(-9.*r)*cool*1.4;
+      float dent = smoothstep(.34*pop, 0., r); A = max(slit, dent*.55 + .3*in_*(1. - r)*n2)*out_; c = vec3(.012, .01, .01)*A; float heart = smoothstep(w*.6, 0., q.y)*in_; c += color*heart*(3.4*cool + .35*out_)*(1. - .55*r)*(.7 + .6*n2)*out_ + color*exp(-9.*r)*cool*1.4 + color*exp(-3.2*r)*(.5*cool + .05*out_)*(.35 + n2);
+      if (kind == 0) for (int i = 0; i < 7; i++) { float f = float(i), at = (f + .7*h1(vec2(f, seed)))*.8976, bend = (fog(vec2(r*.55 + f*.37, seed)) - .42)*1.9*smoothstep(.12, .6, r) + (texture2D(grain, vec2(r*2.6 + f*.23, seed)).b - .5)*.34, da = abs(mod(a - at - bend + 3.1416, 6.2832) - 3.1416)*r, far = pop*(.55 + .43*h1(vec2(f + 4., seed))), run = smoothstep(far, far - .12, r)*smoothstep(.2, .3, r), beat = .55 + .45*sin(t*17. - r*13. + f*2.); // roots of light, still running after the blow
+        c += (color*exp(-da*46.)*.9 + (color*.6 + .9)*smoothstep(.022*(1.2 - r), .004, da)*1.5)*run*beat*exp(-1.7*t)*out_; }
       if (kind == 5) { float pool = smoothstep(.12, 0., r - pop*(.42 + .5*(n - .35))); vec3 wet = color*.13*(.4 + 1.3*pow(n2, 2.)); c = mix(c, wet, pool*.92*out_); A = max(A, pool*.92*out_); }
     } else if (kind == 1) {
       float s = abs(fract(a/6.2832*6. + .5) - .5)*2., arm = abs(s*r*1.3), br = abs(fract((r*7. - s*2.6*r)) - .5), fern = smoothstep(.09, .0, arm - .02) + smoothstep(.16, .02, br)*smoothstep(.55, .05, s*r*1.4)*.8; float reach = pop*(.6 + .55*n); float in_ = smoothstep(reach, reach - .22, r);
@@ -153,7 +155,7 @@ const groundFrag = `varying vec2 v; uniform float k, t, seed; uniform vec3 color
 
 export interface Sweep { points: Float32Array; n: number } // n pairs of (inner, tip) in the creature's own space
 export class Vfx {
-  group = new THREE.Group(); trauma = 0; /** What the fight stands on: dust becomes spray on water and straw in a field. */ surface: 'stone' | 'water' | 'grass' | 'snow' | 'marble' = 'stone'; /** Told of everything that strikes the ground. */ struck?: (at: V3, r: number) => void; ripples: { p: V3; t: number; life: number; size: number; power: number }[] = []; impact = 0; on = true;
+  group = new THREE.Group(); trauma = 0; /** For two or three frames the picture is ink on paper: 1 and falling. Only the greatest blows. */ ink = 0; /** What the fight stands on: dust becomes spray on water and straw in a field. */ surface: 'stone' | 'water' | 'grass' | 'snow' | 'marble' = 'stone'; /** Told of everything that strikes the ground. */ struck?: (at: V3, r: number) => void; ripples: { p: V3; t: number; life: number; size: number; power: number }[] = []; impact = 0; on = true;
   private smokes: Ring; private sparkle: Ring; private bits: Record<Bit, Ring>; private live: Live[] = []; private lamps: { l: THREE.PointLight; t: number; life: number; power: number }[] = []; private later: { t: number; f: () => void }[] = [];
   constructor() {
     this.smokes = new Ring(quad, 480, { p0: 4, p1: 4, p2: 4, p3: 4, p4: 4, p5: 4 }); this.group.add(this.smokes.mesh = only(new THREE.Mesh(this.smokes.geo, smokeMaterial()), 8));
@@ -217,7 +219,14 @@ export class Vfx {
     if (this.surface === 'water' && kind === 'crack') { this.struck?.(at, r * 1.3); kind = 'water'; life = Math.min(life, 1.2); }
     const u = { k: { value: 0 }, t: { value: 0 }, seed: { value: rnd(9) }, color: { value: hdr(color) }, kind: { value: GROUNDS.indexOf(kind) }, grain: { value: noise() } };
     const m = new THREE.Mesh(quad, new THREE.ShaderMaterial({ uniforms: u, vertexShader: flatVert, fragmentShader: groundFrag, ...PREMUL, polygonOffset: true, polygonOffsetFactor: -2 })); m.rotation.x = -Math.PI / 2; m.rotation.z = rnd(6.28); m.scale.setScalar(r * 2); m.position.set(at.x, .035 + rnd(.01), at.z); m.renderOrder = 2;
-    this.add(m, life, (t, k) => { u.t.value = t; u.k.value = k; });
+    this.add(m, life, (t, k) => { u.t.value = t; u.k.value = k; }); if (kind === 'crack' && r > 1.9 && this.surface !== 'water') this.rubble(at, r * .4, color, life);
+  }
+  /** Slabs that the blow has pushed up round the edge of the hole. They glow from below, stand a while and sink. Low, so that nobody disappears behind them. */
+  private rubble(at: V3, r: number, color: string, life: number) {
+    const n = Math.ceil((9 + r * 5) * (.5 + .5 * this.share)), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = Array.from({ length: n }, (_, i) => { const a = (i + rnd(.8)) / n * 6.283, s = rnd(.16, .34) * Math.min(1.5, .7 + r * .3); return { a, d: r * rnd(.85, 1.2), s, tilt: rnd(.35, 1), y: rnd(6), late: rnd(.05), long: rnd(.8, 1.7) }; });
+    const u = { glow: { value: hdr(color, 1.2) }, hot: { value: 1 } }, mat = new THREE.MeshStandardMaterial({ color: this.surface === 'snow' ? '#8fa6bd' : this.surface === 'marble' ? '#8d8078' : '#33333c', roughness: .95, flatShading: true }); mat.onBeforeCompile = (s) => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float low;').replace('#include <begin_vertex>', '#include <begin_vertex>\nlow = position.y;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float low; uniform vec3 glow; uniform float hot;').replace('#include <opaque_fragment>', 'outgoingLight += glow*hot*smoothstep(.35, -.5, low);\n#include <opaque_fragment>'); }; mat.customProgramCacheKey = () => 'rubble';
+    const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, .5, 1, 1, 1), mat, n), g = m.geometry.attributes.position; for (let i = 0; i < g.count; i++) if (g.getY(i) > 0) { g.setX(i, g.getX(i) * .55 + .12); g.setZ(i, g.getZ(i) * .7); }
+    m.renderOrder = 3; m.receiveShadow = true; m.position.set(at.x, 0, at.z); this.add(m, life, (t, k) => { u.hot.value = Math.exp(-t * 2.2); one.forEach((o, i) => { const up = Math.min(1, Math.max(0, (t - o.late) / .09)), y = (1 - (1 - up) ** 3) * (1 + .22 * Math.sin(Math.min(1, t / .3) * 3.14)) - Math.max(0, (k - .75) / .25) * 1.4; q.setFromEuler(e.set(o.tilt * .9, Math.PI / 2 - o.a, Math.sin(o.y) * .3, 'YXZ')); M.compose(v3(Math.cos(o.a) * o.d, o.s * (y * .55 - .5), Math.sin(o.a) * o.d), q, v3(o.s * o.long, o.s * 1.25, o.s)); m.setMatrixAt(i, M); }); m.instanceMatrix.needsUpdate = true; });
   }
   /** The mark a claw or blade leaves in the air, following the exact arc it travelled. */
   slash(s: Sweep, on: THREE.Object3D, o: { color: string; edge?: string; life?: number; draw?: number; claws?: number; power?: number; wide?: number }) {
@@ -230,12 +239,14 @@ export class Vfx {
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, side: THREE.DoubleSide, ...PREMUL, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
       fragmentShader: `varying vec2 u; uniform float head, k, claws, seed; uniform vec3 color, edge; ${NOISE}
         float h(float x){ return fract(sin(x*91.7 + seed*13.)*4375.5); }
-        void main(){ float back = head*1.02 - u.x; if (back < 0. || u.x < 0.) discard; float along = clamp(u.x/max(head, .02), 0., 1.), full = pow(max(0., sin(3.1416*pow(along, 1.7))), 1.1); // a crescent: nothing at the tail, fattest two thirds along, a point at the front
-          float streak = texture2D(grain, vec2(u.x*.42 - k*.3 + seed, u.y*1.6 + seed)).b, fine = texture2D(grain, vec2(u.x*.9 - k*.4, u.y*4.1 + seed)).r, body = 0., sharp = 0.;
-          if (claws > .5) { for (int i = 0; i < 5; i++) { float f = float(i); if (f >= claws) break; float c = (f + .5)/claws + .16/claws*(h(f) - .5) + .05*(fine - .5), late = .32*h(f + 7.), T = full*smoothstep(late, late + .3, along), w = max(1e-4, .34/claws*T*(.45 + .85*h(f + 3.))); float d = abs(u.y - c)/w; body = max(body, smoothstep(1., .1, d)); sharp = max(sharp, smoothstep(.34, 0., d)*step(.02, T)); } body = max(body, .1*full*smoothstep(0., .5, u.y)*smoothstep(1., .8, u.y)); }
-          else { float w = max(1e-4, full*.92), q = clamp((u.y - 1. + w)/w, 0., 1.); body = pow(q, 1.7)*step(.01, full); sharp = smoothstep(.9, .985, q)*step(.05, full); }
-          float eat = k*1.35 + back*.35 - .12, live = smoothstep(eat - .14, eat + .12, streak*.8 + fine*.4); float a = body*live; vec3 c = color*a*(.25 + 1.1*streak*streak) + mix(color, edge, .55)*sharp*live*(.35 + 1.3*exp(-7.*back))*(1. - k);
-          gl_FragColor = vec4(c*(1. - k*k), a*.45*(1. - k));
+        void main(){ float back = head*1.02 - u.x; if (back < 0. || u.x < 0.) discard; float along = clamp(u.x/max(head, .02), 0., 1.), full = pow(max(0., sin(3.1416*pow(along, 1.55))), .8); // thin at the tail, a point at the front
+          float bend = texture2D(grain, vec2(u.x*.22 + seed, seed)).r - .42, streak = texture2D(grain, vec2(u.x*.2 - k*.12 + seed, u.y*1.5 + bend*.5 + seed)).b, fine = texture2D(grain, vec2(u.x*.34 - k*.2, u.y*4.6 + bend + seed)).r, body = 0., sharp = 0., ink = 0.;
+          if (claws > .5) { for (int i = 0; i < 5; i++) { float f = float(i); if (f >= claws) break; float c = (f + .5)/claws + .16/claws*(h(f) - .5) + .06*(fine - .5), late = .32*h(f + 7.), T = full*smoothstep(late, late + .3, along), w = max(1e-4, .3/claws*T*(.45 + .85*h(f + 3.))); float d = abs(u.y - c)/w; body = max(body, smoothstep(1., .1, d)); sharp = max(sharp, smoothstep(.3, 0., d)*step(.02, T)); ink = max(ink, smoothstep(.25, 0., abs(d - 1.15))*step(.02, T)); } body = max(body, .1*full*smoothstep(0., .5, u.y)*smoothstep(1., .8, u.y)); }
+          else { float w = max(1e-4, full), q = (u.y - 1. + w)/w + bend*.14; // glass, drawn in threads that leave one point and meet in another
+            for (int i = 0; i < 6; i++) { float f = float(i), c = 1. - .02 - pow(f/6., 1.35)*(.62 + .3*h(f)), wob = .05*(texture2D(grain, vec2(u.x*.5 + f*.17 + seed, f*.31)).r - .42)*f, d = abs(q - c - wob), th = (.02 + .035*h(f + 9.))*(1. - .1*f); sharp = max(sharp, smoothstep(th, th*.2, d)*(1. - .13*f)*step(.04, full)); ink = max(ink, smoothstep(th*1.2, 0., abs(d - th*2.1))*.8*step(f, 2.)); }
+            body = smoothstep(0., .9, q)*step(q, 1.)*(.18 + .95*pow(streak, 2.))*smoothstep(0., .1, full); ink *= step(q, 1.)*smoothstep(.1, .4, full); sharp *= step(q, 1.02); }
+          float eat = k*1.4 + back*.3 - .12, live = smoothstep(eat - .1, eat + .08, streak*.7 + fine*.5); float a = body*live; vec3 c = color*a*(.18 + 1.1*streak*streak) + mix(color, edge, .6)*sharp*live*(.4 + 1.5*exp(-6.*back))*(1. - k);
+          gl_FragColor = vec4(c*(1. - k*k), max(a*.32, ink*live*.6)*(1. - k));
           #include <colorspace_fragment>
         }` })); m.renderOrder = 10;
     this.add(m, draw + life, (t) => { u.head.value = Math.min(1, t / draw); u.k.value = Math.max(0, (t - draw * .8) / (life + draw * .2)); }, undefined, on);
@@ -260,15 +271,25 @@ export class Vfx {
     this.add(g, life, (t, k) => { u.clock.value = t; for (const x of list) { const q = Math.max(0, t - x.d), up = q < .1 ? 1.18 * (1 - (1 - q / .1) ** 3) : 1 + .18 * Math.exp(-(q - .1) * 14) * Math.cos((q - .1) * 30), down = kind === 'ice' ? (k > .985 ? 0 : 1) : 1 - Math.min(1, Math.max(0, (k - .68) / .3)) ** 2; x.m.scale.set(x.w * Math.min(1, up) * (.4 + .6 * down), Math.max(.001, x.s * up * down), x.w * Math.min(1, up) * (.4 + .6 * down)); } },
       kind === 'ice' ? () => { this.debris(g.position.clone().setY(o.tall * .35), { n: Math.min(26, o.n * 3), kind: 'ice', color: o.color, speed: o.r * 2.6, up: 2.6, size: o.tall * .13, from: o.r, life: 1.1 }); this.smoke('dust', g.position.clone().setY(.2), { size: o.r * 2.2, grow: 1.4, life: .8, color: '#cfe6ee', alpha: .5 }); } : undefined);
   }
-  /** Lightning: redrawn from scratch every few hundredths, never the same twice. */
+  /** Lightning: redrawn from scratch every few hundredths, never the same twice. Flat threads turned to the lens: a white heart that swells into knots, colour round it, and forks that fork again. */
   bolt(a: V3, b: V3, color: string, o: { life?: number; wild?: number; width?: number; forks?: number; /** 1 is blinding. */ glare?: number } = {}) {
-    const g = new THREE.Group(), glare = o.glare ?? 1, life = o.life ?? .28, wide = o.width ?? .03, core = new THREE.MeshBasicMaterial({ color: hdr(color, 1.5).lerp(new THREE.Color(6, 6, 6), .6).multiplyScalar(glare), toneMapped: false }), sheath = new THREE.MeshBasicMaterial({ color: hdr(color, 1.5 * glare), transparent: true, opacity: .4, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }); let drawn = -1;
-    const strand = (p: V3, q: V3, w: number, depth: number) => {
-      const n = 12, len = p.distanceTo(q), pts = [p.clone()], wild = (o.wild ?? .16) * len, side = v3(); for (let i = 1; i < n; i++) { const k = i / n; side.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(wild * Math.sin(k * 3.14) * rnd(.3, 1)); pts.push(p.clone().lerp(q, k).add(side)); } pts.push(q.clone());
-      const path = new THREE.CurvePath<V3>(); for (let i = 1; i < pts.length; i++) path.add(new THREE.LineCurve3(pts[i - 1], pts[i])); g.add(new THREE.Mesh(new THREE.TubeGeometry(path as never, n * 2, w, 4), core), new THREE.Mesh(new THREE.TubeGeometry(path as never, n * 2, w * 3.6, 5), sheath));
-      if (depth) for (let f = 0; f < (o.forks ?? 2); f++) { const i = 3 + Math.floor(rnd(7)), e = pts[i].clone().add(v3(rnd(-1, 1), rnd(-.8, .5), rnd(-1, 1)).multiplyScalar(len * .28)); strand(pts[i], e, w * .55, 0); }
+    const glare = (o.glare ?? 1) * (.6 + .4 * this.bright), life = o.life ?? .28, wide = o.width ?? .03, u = { color: { value: hdr(color, 1.5 * glare) }, white: { value: 1.75 * glare }, k: { value: 0 } }, g = new THREE.BufferGeometry(); let drawn = -1;
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, side: THREE.DoubleSide, ...PREMUL, vertexShader: `attribute vec3 way; attribute vec3 q; varying vec2 v; void main(){ vec4 c = modelViewMatrix*vec4(position, 1.); vec3 d = (modelViewMatrix*vec4(way, 0.)).xyz, s = normalize(cross(d, -c.xyz) + 1e-5); v = vec2(q.x, q.z); c.xyz += s*q.x*q.y; gl_Position = projectionMatrix*c; }`,
+      fragmentShader: `varying vec2 v; uniform vec3 color; uniform float white, k; void main(){ float d = abs(v.x), core = smoothstep(.17, .05, d), sheath = exp(-d*d*22.), halo = pow(1. - d, 3.)*.22; float dim = mix(.3, 1., v.y); vec3 c = vec3(white)*core*dim + color*(sheath*.9 + halo)*dim; gl_FragColor = vec4(c*(1. - k*k), core*.4*(1. - k));
+        #include <colorspace_fragment>
+      }` })); m.renderOrder = 9;
+    const draw = (thin: number) => {
+      const P: number[] = [], W: number[] = [], Q: number[] = [], X: number[] = [], n = 32, d = v3();
+      const strand = (p: V3, q: V3, w: number, depth: number, lit: number) => {
+        const len = p.distanceTo(q), pts: V3[] = Array(n + 1); pts[0] = p; pts[n] = q; // halved again and again, each time pushed aside by less: large bends and small ones, as in the sky
+        for (let step = n, push = (o.wild ?? .16) * len * 1.15; step > 1; step /= 2, push *= .56) for (let i = step / 2; i < n; i += step) pts[i] = pts[i - step / 2].clone().lerp(pts[i + step / 2], .5 + rnd(-.12, .12)).add(d.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(push));
+        const base = P.length / 3; for (let i = 0; i <= n; i++) { const t = d.subVectors(pts[Math.min(n, i + 1)], pts[Math.max(0, i - 1)]), knot = (Math.random() < .12 ? 1.9 : rnd(.6, 1.15)) * (depth ? 1 : 1 - .85 * i / n), h = w * 6 * knot; for (const e of [-1, 1]) { P.push(pts[i].x, pts[i].y, pts[i].z); W.push(t.x, t.y, t.z); Q.push(e, h, lit); } if (i < n) { const z = base + i * 2; X.push(z, z + 1, z + 2, z + 1, z + 3, z + 2); } }
+        if (w < .006) return; const f = depth === 2 ? (o.forks ?? 2) + 1 : depth === 1 ? 2 : 0; for (let i = 0; i < f; i++) { const at = 3 + Math.floor(rnd(n - 8)), on = d.subVectors(q, p).multiplyScalar(rnd(.16, .34)).add(v3(rnd(-1, 1), rnd(-1, .6), rnd(-1, 1)).multiplyScalar(len * .2)); strand(pts[at], pts[at].clone().add(on), w * .5, depth - 1, lit * .75); }
+      };
+      strand(a.clone(), b.clone(), wide * thin, 2, 1); if (P.some((x) => !Number.isFinite(x))) return;
+      g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('way', new THREE.Float32BufferAttribute(W, 3)); g.setAttribute('q', new THREE.Float32BufferAttribute(Q, 3)); g.setIndex(X);
     };
-    this.add(g, life, (t, k) => { const step = Math.floor(t / .045); if (step !== drawn) { drawn = step; for (const c of [...g.children]) { (c as THREE.Mesh).geometry.dispose(); g.remove(c); } if (step % 3 !== 2) strand(a, b, wide * (1 - .6 * k), 1); } sheath.opacity = .4 * (1 - k); });
+    this.add(m, life, (t, k) => { const step = Math.floor(t / .05); if (step !== drawn) { drawn = step; g.dispose(); draw(1 - .5 * k); } u.k.value = Math.min(1, k + (step % 3 === 2 ? .35 : 0)); });
   }
   /** A standing whirl of wind, fire or nothing. */
   funnel(at: V3, o: { r: number; tall: number; color: string; dark?: string; life?: number; spin?: number; flare?: number; alpha?: number }) {
@@ -324,7 +345,7 @@ export class Vfx {
   spark(at: V3, dir: V3, size: number, color: string, hot: string, life = .2) {
     this.hit(at, dir, size, color, hot, life, .9, `float open = 1. - pow(1. - min(1., k*1.6), 3.), gone = (1. - k)*(1. - k); vec3 c = vec3(0.);
           float flare = exp(-pow(abs(p.y)*11., 1.1) - abs(p.x)*70.)*.8 + exp(-r*r*(420. + 1500.*k)); c += mix(hot, vec3(1.9), .6)*flare*gone*gone;
-          float e = length(vec2(p.x*2.1 - open*.22, p.y)), R = .1 + .34*open, w = .022*(1. - k) + .003, n = texture2D(grain, vec2(a*.16 + seed, seed)).r; c += mix(color, hot, .5)*smoothstep(w, 0., abs(e - R))*smoothstep(.4, .7, n + .2*(1. - k))*smoothstep(-.1, .2, p.x)*gone*.7;
+          float e = length(vec2(p.x*2.1 - open*.22, p.y)), R = .1 + .34*open, w = .022*(1. - k) + .003, n = texture2D(grain, vec2(a*.16 + seed, seed)).r; c += mix(color, hot, .5)*smoothstep(w, 0., abs(e - R))*smoothstep(.4, .7, n + .2*(1. - k))*smoothstep(-.1, .2, p.x)*smoothstep(.42, .6, texture2D(grain, vec2(a*.9 + seed, r*.7)).b)*gone*.45;
           for (int i = 0; i < 9; i++) { float f = float(i), q = h(f), back = step(7., f), an = (h(f + 20.) - .5)*mix(1.7, 1.2, back) + 3.1416*back; vec2 d = vec2(cos(an), sin(an)); float along = dot(p, d), far = abs(dot(p, vec2(-d.y, d.x))), head = open*(.34 + .5*q)*mix(1., .5, back), tail = head*(.25 + .75*k); float u = clamp((along - tail)/max(.001, head - tail), 0., 1.); c += mix(color, hot, u)*step(tail, along)*step(along, head)*smoothstep(.0075*u*(1. - k*.7) + .0015, 0., far)*(1. - k)*.8; }
           gl_FragColor = vec4(c, 0.);`);
   }
@@ -343,10 +364,10 @@ export class Vfx {
   pop(at: V3, size: number, color: string, life = .15) { this.spark(at, v3(0, 1, 0), size * 1.8, color, '#ffffff', Math.max(.2, life * 1.5)); }
   /** What the blow knocks out of the far side: a splash of the god's colour, thrown like paint, that tears into drops and is gone. Behind the body. */
   splash(at: V3, dir: V3, len: number, color: string, hot: string, life = .34) {
-    this.hit(at, dir, len, color, hot, life, -.5, `float open = 1. - pow(1. - min(1., k*4.), 3.), n = texture2D(grain, vec2(a*.42 + seed, r*.22 - open*.1 + seed)).r, m = texture2D(grain, vec2(a*.95 - seed, r*.5 - open*.3)).r, cone = smoothstep(1.25, .15, abs(a));
-          float reach = open*cone*(.12 + 1.15*n*n*1.5), body = smoothstep(reach, reach - .05, r)*smoothstep(k*k*.75 - .04, k*k*.75 + .06, r + (m - .5)*.35), tear = smoothstep(k*1.25 - .32, k*1.25 - .22, m + .25*(1. - r)); float A = body*tear;
-          for (int i = 0; i < 8; i++) { float f = float(i), an = (h(f + 40.) - .5)*1.7; vec2 d = vec2(cos(an), sin(an))*open*(.5 + .45*h(f + 50.)); float s = (.008 + .02*h(f + 60.))*(1. - k); A = max(A, smoothstep(s + .006, s, length((p - d)*vec2(1. - .3*open, 1.)))); }
-          float core = smoothstep(reach*.75, reach*.2, r)*(1. - k); gl_FragColor = vec4(mix(color*(.4 + .45*m), hot*.6, core*.7)*A, A*.95);`);
+    this.hit(at, dir, len, color, hot, life, -.5, `float open = 1. - pow(1. - min(1., k*4.), 3.), n = texture2D(grain, vec2(a*.42 + seed, r*.16 - open*.1 + seed)).r, m = texture2D(grain, vec2(a*1.5 - seed, r*.26 - open*.35 + seed)).b, fine = texture2D(grain, vec2(a*3.4 + seed, r*.3 - open*.5)).b, cone = smoothstep(1.2, .1, abs(a));
+          float reach = open*cone*(.1 + 1.0*n*m*2.1), body = smoothstep(reach, reach - .12, r), tear = smoothstep(k*.85 + .22, k*.85 + .36, m*.75 + fine*.4 - .12*r); float A = body*tear;
+          float drops = 0.; for (int i = 0; i < 10; i++) { float f = float(i), an = (h(f + 40.) - .5)*1.7; vec2 d = vec2(cos(an), sin(an)), q = p - d*open*(.45 + .5*h(f + 50.)); q = vec2(dot(q, d), dot(q, vec2(-d.y, d.x))); float s = (.006 + .014*h(f + 60.))*(1. - k); drops = max(drops, smoothstep(s + .004, s*.4, length(q*vec2(.35, 1.)))); }
+          float core = smoothstep(reach*.8, reach*.1, r)*(1. - k); vec3 c = mix(color*(.12 + 1.1*fine*fine), hot*.75, core*core) + hot*pow(fine, 4.)*(1. - k)*.8; gl_FragColor = vec4(c*A + color*drops*1.2, A*.72);`);
   }
   /** A square turned the way of the blow, flat to the camera: x runs along it from .3 behind the point to .9 past it. */
   private hit(at: V3, dir: V3, size: number, color: string, hot: string, life: number, near: number, paint: string) {
@@ -362,7 +383,7 @@ export class Vfx {
     this.smokes.flush(); this.sparkle.flush(); for (const r of Object.values(this.bits)) r.flush();
     for (const s of this.lamps) { s.t += dt; const k = s.t / s.life; s.l.intensity = k < 1 ? s.power * (1 - k) ** 2 * (.85 + .15 * Math.sin(s.t * 70)) : 0; }
     for (const x of this.live) { x.t += dt; if (x.t < x.life) x.tick?.(x.t, x.t / x.life); }
-    for (const x of this.live.filter((q) => q.t >= q.life)) { x.end?.(); x.o.removeFromParent(); x.o.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry && m.geometry !== quad) m.geometry.dispose(); (m.material as THREE.Material | undefined)?.dispose?.(); }); }
+    for (const x of this.live.filter((q) => q.t >= q.life)) { x.end?.(); x.o.removeFromParent(); x.o.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry && m.geometry !== quad && !m.userData.lent) m.geometry.dispose(); (m.material as THREE.Material | undefined)?.dispose?.(); }); }
     this.live = this.live.filter((q) => q.t < q.life);
     for (const r of this.ripples) r.t += dt; this.ripples = this.ripples.filter((r) => r.t < r.life);
     this.trauma = Math.max(0, this.trauma - dt * 1.9); this.impact = Math.max(0, this.impact - dt / .09);

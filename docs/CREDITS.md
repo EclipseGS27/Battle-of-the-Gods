@@ -23,6 +23,7 @@
 | Stage pictures in the menu (`env/stage-*.webp`) | Photographs of the game itself |
 | Animation | Written by hand in `client/poses.ts` and `client/pantheon.ts` |
 | Recorded motion in `motion.bin` | Meshy, made or taken from its library with the owner's own account (paid plan): 105 library clips, listed by number in `tools/motion/library.json`, and 42 made from a written description. Its `prime` motion model was not used. Who each god was studied from: `docs/ANIMATION.md` |
+| Great effects: light column, sun, fire front, water spout, blade swarm, eye, dash strands, moths, afterimages, the ink frame | Built in code in `client/grand.ts`, `client/vfx.ts` and `client/post.ts`. The look was studied from two clips by Bluring ([one](https://x.com/Blueskygvuo/status/2137467538212831539), [two](https://x.com/Blueskygvuo/status/2137032437792469240)). No code, pictures or files were taken from them |
 | `fits.bin` | Worked out by `tools/fit.mjs` |
 | Mountain, sea monster, doors, scales, wolf, lioness, coffin, sun and the other things the six gods call up | Built in code in `client/forms.ts` and `client/miracles.ts`. No files, nothing taken from elsewhere |
 
